@@ -25,7 +25,8 @@ final class DoloRoutesUITests: XCTestCase {
         field.typeText("Sella")
         sleep(1)
         snapshot(app, "2-search")
-        app.buttons["Close"].tap()
+        // iOS 26 also shows an "x" (labelled Close) to leave search mode, so use our own identifier.
+        app.buttons["searchClose"].tap()
         XCTAssertTrue(app.searchFields.firstMatch.waitForNonExistence(timeout: 10))
 
         // Sheets animate: wait for each one instead of tapping straight away.
