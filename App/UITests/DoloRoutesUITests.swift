@@ -21,6 +21,7 @@ final class DoloRoutesUITests: XCTestCase {
         app.buttons["searchButton"].tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()  // give the field keyboard focus before typing
         field.typeText("Sella")
         sleep(1)
         snapshot(app, "2-search")
