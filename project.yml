@@ -1,0 +1,97 @@
+# XcodeGen spec: `xcodegen generate` creates DoloRoutes.xcodeproj (not committed).
+# Keeping the project as text avoids merge conflicts in .pbxproj files and lets CI and
+# Claude edit the build setup safely.
+name: DoloRoutes
+
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+
+packages:
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    from: "6.28.0"
+  SkiCore:
+    path: Packages/SkiCore
+
+targets:
+  DoloRoutes:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+    dependencies:
+      - package: MapLibre
+      - package: SkiCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Dolo Routes
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.navigation
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [location]
+        NSLocationWhenInUseUsageDescription: >-
+          Dolo Routes shows where you are on the ski map and ticks off the steps of your
+          route as you ski. Your location never leaves your iPhone.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        DEVELOPMENT_TEAM: $(APP_TEAM_ID)
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # Swift 6 with Xcode 26 "approachable concurrency": UI code is MainActor by default.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        SWIFT_STRICT_CONCURRENCY: complete
+
+  DoloRoutesUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: App/UITests
+    dependencies:
+      - target: DoloRoutes
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        DEVELOPMENT_TEAM: $(APP_TEAM_ID)
+        TEST_TARGET_NAME: DoloRoutes
+
+schemes:
+  DoloRoutes:
+    build:
+      targets:
+        DoloRoutes: all
+        DoloRoutesUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - DoloRoutesUITests
+    archive:
+      config: Release

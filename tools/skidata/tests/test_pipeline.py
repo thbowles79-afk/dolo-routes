@@ -1,0 +1,186 @@
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import fixtures  # noqa: E402
+from build_dataset import DOLOMITES_BBOX, main as build_main  # noqa: E402
+from skidata import osm  # noqa: E402
+from skidata.geo import haversine_m, tile_count  # noqa: E402
+from skidata.graph import build_network, quality_report  # noqa: E402
+from skidata.regions import MAX_TILES, build_regions  # noqa: E402
+from skidata.routing import Preferences, edge_cost_s, plan  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def data():
+    return osm.parse_overpass(fixtures.overpass_fixture())
+
+
+@pytest.fixture(scope="module")
+def net(data):
+    return build_network(data)
+
+
+def ids(net):
+    return {e.id: e for e in net.edges}
+
+
+# --- parsing -----------------------------------------------------------------
+
+def test_parse_keeps_only_skiable_features(data):
+    assert sorted(w.id for w in data.lifts) == [100, 104, 107]  # goods lift dropped
+    assert sorted(w.id for w in data.runs) == [101, 102, 103, 105, 106, 108]  # piste polygon dropped
+    assert [a.name for a in data.areas] == ["Testberg"]
+
+
+def test_relation_tags_are_inherited(data):
+    black = next(w for w in data.runs if w.id == 102)
+    assert osm.run_name(black.tags) == "Black Wall"
+    assert osm.run_ref(black.tags) == "2"
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [("6", 360.0), ("6.5", 390.0), ("00:07", 420.0), ("07:30", 450.0), ("8 min", 480.0), ("abc", None), ("0", None), ("90", None)],
+)
+def test_lift_duration_parsing(raw, expected):
+    assert osm.lift_duration_s({"aerialway:duration": raw}) == expected
+
+
+def test_inactive_features_are_skipped():
+    raw = {"elements": [
+        fixtures.way(1, [1, 2], {"aerialway": "chair_lift", "disused": "yes"}),
+        fixtures.way(2, [10, 11], {"piste:type": "downhill", "piste:status": "abandoned"}),
+    ]}
+    parsed = osm.parse_overpass(raw)
+    assert parsed.lifts == [] and parsed.runs == []
+
+
+# --- graph -------------------------------------------------------------------
+
+def test_lifts_are_directed_bottom_to_top(net):
+    gondola = ids(net)["l100"]
+    assert (gondola.frm, gondola.to, gondola.kind, gondola.lift_type) == (1, 2, "lift", "gondola")
+    assert gondola.duration_s == 360.0
+    assert gondola.area == "Testberg"
+
+
+def test_snapping_links_runs_and_lifts(net):
+    links = {(e.frm, e.to) for e in net.edges if e.kind == "link"}
+    assert (2, 10) in links  # gondola top -> start of the two runs
+    assert (2, 40) in links  # gondola top -> Panorama
+    assert (12, 1) in links  # run end -> gondola bottom
+    assert (42, 30) in links  # Panorama end -> Upper Chair bottom
+    assert (12, 70) in links  # run end -> kids t-bar
+    for e in net.edges:
+        if e.kind == "link":
+            assert e.length_m <= 60.0 + 1e-6
+
+
+def test_runs_are_split_at_junctions():
+    nodes = {1: (11.0, 46.0), 2: (11.0, 45.99), 3: (11.0, 45.98), 4: (10.99, 45.995)}
+    def w(wid, ns, tags):
+        return {"type": "way", "id": wid, "nodes": ns, "geometry": [{"lon": nodes[n][0], "lat": nodes[n][1]} for n in ns], "tags": tags}
+    raw = {"elements": [
+        w(1, [1, 2, 3], {"piste:type": "downhill", "piste:difficulty": "easy"}),
+        w(2, [4, 2], {"piste:type": "downhill", "piste:difficulty": "intermediate", "oneway": "no"}),
+    ]}
+    net = build_network(osm.parse_overpass(raw))
+    got = sorted(e.id for e in net.edges)
+    assert got == ["r1:1-2", "r1:2-3", "r2:2-4", "r2:4-2"]
+
+
+def test_every_lift_is_part_of_a_loop(net):
+    report = quality_report(net)
+    assert report["lifts"] == 3
+    assert report["liftsInLoopsShare"] == 1.0
+
+
+# --- routing -----------------------------------------------------------------
+
+def test_difficulty_filter_changes_route(net):
+    black = plan(net, [{"edge": "l100"}, {"node": 1}], Preferences(max_difficulty="advanced"))
+    blue = plan(net, [{"edge": "l100"}, {"node": 1}], Preferences(max_difficulty="easy"))
+    assert [net.edges[i].id for i in black] == ["l100", "x2-10", "r102:10-12", "x12-1"]
+    assert [net.edges[i].id for i in blue] == ["l100", "x2-10", "r101:10-12", "x12-1"]
+
+
+def test_unknown_difficulty_counts_as_red():
+    from skidata.graph import Edge
+    unknown = Edge("r", "run", 1, 2, [(0, 0), (0, 0.001)], 100.0)
+    assert edge_cost_s(unknown, Preferences(max_difficulty="easy")) is None
+    assert edge_cost_s(unknown, Preferences(max_difficulty="intermediate")) == pytest.approx(100 / 6.0)
+
+
+def test_avoid_drag_lifts(net):
+    assert plan(net, [{"node": 1}, {"node": 71}], Preferences(max_difficulty="easy", avoid_drag_lifts=True)) is None
+    assert plan(net, [{"node": 1}, {"node": 71}], Preferences(max_difficulty="easy")) is not None
+
+
+def test_avoided_edge_forces_alternative(net):
+    p = Preferences(max_difficulty="advanced", avoided_edge_ids={"r102:10-12"})
+    route = plan(net, [{"edge": "l100"}, {"node": 1}], p)
+    assert "r101:10-12" in [net.edges[i].id for i in route]
+
+
+def test_explicit_edge_waypoint_overrides_difficulty(net):
+    route = plan(net, [{"edge": "l100"}, {"edge": "r102:10-12"}], Preferences(max_difficulty="easy"))
+    assert [net.edges[i].id for i in route] == ["l100", "x2-10", "r102:10-12"]
+
+
+# --- regions / export -----------------------------------------------------------
+
+def test_tile_count_basics():
+    assert tile_count((-180, -85, 180, 85), 0, 0) == 1
+    assert tile_count((-180, -85, 180, 85), 1, 1) == 4
+
+
+def test_whole_dolomites_is_too_big_for_one_download():
+    # Justifies per-area regions: OpenFreeMap allows <= 3000 tiles per user-initiated download.
+    assert tile_count(DOLOMITES_BBOX, 8, 14) > 3000
+
+
+def test_regions_respect_tile_budget(net):
+    regions = build_regions(net, min_lifts=1)
+    assert [r.name for r in regions] == ["Testberg"]
+    assert all(r.tile_count <= MAX_TILES for r in regions)
+
+
+def test_large_area_is_split_into_parts():
+    from skidata.graph import Edge, Network
+    n = Network()
+    a, b = (11.4, 46.2), (12.5, 46.88)
+    n.nodes = {1: a, 2: b}
+    n.edges = [Edge("l1", "lift", 1, 2, [a, b], haversine_m(a, b), name="Huge", lift_type="gondola"),
+               Edge("l2", "lift", 2, 1, [b, a], haversine_m(a, b), name="Huge2", lift_type="gondola")]
+    regions = build_regions(n)
+    assert len(regions) > 1
+    assert all(r.tile_count <= MAX_TILES for r in regions)
+    assert len({r.id for r in regions}) == len(regions)
+
+
+def test_build_cli_with_cached_input(tmp_path):
+    raw = tmp_path / "raw.json"
+    raw.write_text(json.dumps(fixtures.overpass_fixture()))
+    out = tmp_path / "out.json"
+    assert build_main(["--input", str(raw), "--out", str(out), "--min-lifts", "1"]) == 0
+    ds = json.loads(out.read_text())
+    assert ds["schema"] == 1
+    assert {"nodes", "edges", "regions", "attribution", "dataVersion"} <= ds.keys()
+    link = next(e for e in ds["edges"] if e["kind"] == "link")
+    assert "name" not in link and "difficulty" not in link  # nulls omitted
+    assert build_main(["--input", str(raw), "--out", str(out)]) == 2  # sanity gate: too few lifts
+
+
+def test_swift_fixtures_are_up_to_date():
+    """Run `make fixtures` if this fails: the Swift tests consume these files."""
+    _, dataset, golden = fixtures.build()
+    on_disk = json.loads((fixtures.SWIFT_FIXTURES / "testberg.json").read_text())
+    golden_disk = json.loads((fixtures.SWIFT_FIXTURES / "golden_routes.json").read_text())
+    assert on_disk == json.loads(json.dumps(dataset))
+    assert golden_disk == json.loads(json.dumps({"cases": golden}))

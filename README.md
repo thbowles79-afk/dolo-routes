@@ -1,0 +1,65 @@
+# Dolo Routes ⛷️
+
+Plan, save and follow ski routes across the Dolomites on your iPhone.
+
+- **Plan on the map.** Tap a lift or run to start, tap more stops, and the app fills in the lifts and runs in between (fastest route, respecting your limits: blue only / up to red / up to black, pace, no drag lifts, avoid specific lifts or runs).
+- **A route list you can follow.** Each route becomes a short list: *Ride Ciampinoi (gondola) → Ski Saslong (black) → Walk 120 m to Sochers…* with times and distances.
+- **Follow it on the mountain.** A big "next step" card, the map following you, and steps that tick off automatically from GPS, including with the phone locked in your pocket. Manual Next/Back for when GPS is unreliable.
+- **Works without signal.** Lifts, runs, routing and saved routes are bundled in the app; background maps can be downloaded per ski area.
+
+> The app doesn't know which lifts or runs are open today. Follow signage and the ski patrol.
+
+## How it works
+
+```
+OpenStreetMap ──Overpass──▶ tools/skidata (Python) ──▶ dolomites.json (bundled)
+                             • lifts bottom→top, runs downhill            │
+                             • split at junctions, snap stations          ▼
+                             • offline regions sized for tile limits   SkiCore (Swift package)
+                                                                         • RoutePlanner (Dijkstra + preferences)
+                                                                         • RouteStepBuilder (readable steps)
+                                                                         • GuidanceEngine (GPS → current step)
+                                                                         • RouteFileStore (saved routes)
+                                                                               │
+                                                     App (SwiftUI + MapLibre) ◀┘
+                                                     Plan · Routes · Follow · Offline maps
+```
+
+- **Data**: lifts (`aerialway=*`) and downhill pistes (`piste:type=downhill`) from OpenStreetMap, refreshed monthly by a GitHub Action. The ski network is small enough (a few MB) to ship inside the app.
+- **Routing**: costs are expected seconds (lift ride + typical queue, run length ÷ speed for its difficulty and your pace, short walks between features). The Python pipeline contains a reference router; golden fixtures make sure the Swift planner gives identical answers.
+- **Map**: [MapLibre Native](https://maplibre.org) with free [OpenFreeMap](https://openfreemap.org) vector tiles (no API key). Any MapLibre style URL works (e.g. a topo style with your own key).
+- **Tooling**: Swift 6, SwiftUI, iOS 18+, XcodeGen, Swift Testing, fastlane, GitHub Actions (macOS runners). No Mac needed day to day; see below.
+
+## Getting started
+
+You don't need a Mac. GitHub's cloud Macs build, test and upload the app; you install it with TestFlight.
+
+1. Follow **[docs/SETUP.md](docs/SETUP.md)** once (Apple Developer account, API key, GitHub secrets). About an hour.
+2. Run the **Refresh ski data** workflow, then the **TestFlight** workflow.
+3. Install from the TestFlight app on your iPhone.
+
+Developing with Claude: **[docs/BUILDING_WITH_CLAUDE.md](docs/BUILDING_WITH_CLAUDE.md)**. Next ideas: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+
+## Repository
+
+| Path | |
+|---|---|
+| `App/` | SwiftUI app (Plan, Routes, Follow, Settings/Offline maps), UI tests |
+| `Packages/SkiCore/` | Platform-independent model, routing, guidance, persistence + tests |
+| `tools/skidata/` | OpenStreetMap → ski network pipeline, reference router, tests |
+| `project.yml` | XcodeGen spec (the `.xcodeproj` is generated) |
+| `fastlane/`, `.github/workflows/` | TestFlight delivery, CI, monthly data refresh |
+| `CLAUDE.md`, `.claude/skills/` | Project memory and workflows for Claude Code |
+
+```
+make test-data   # Python pipeline tests (any OS)
+make test-core   # Swift routing/guidance tests (macOS)
+make ui-test     # build + UI smoke test + screenshots (macOS)
+```
+
+## Data & licenses
+
+- Lift and piste data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Coverage is community-maintained. If something is missing, fix it on OpenStreetMap and it arrives with the next monthly refresh.
+- Map tiles: OpenFreeMap / OpenMapTiles, © OpenStreetMap contributors. Offline downloads stay within OpenFreeMap's limits (≤ 3,000 tiles and ≤ 50 MB per user-started download).
+- MapLibre Native: BSD 2-Clause.
+- Not affiliated with Dolomiti Superski or any lift operator.

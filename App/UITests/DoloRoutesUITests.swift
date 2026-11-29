@@ -1,0 +1,47 @@
+import XCTest
+
+/// Smoke test + screenshots. CI exports the screenshots as a build artifact, which is how you
+/// (and Claude) can see the UI without owning a Mac.
+final class DoloRoutesUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testMainScreensAndScreenshots() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-ui-testing"]
+        app.launch()
+
+        let planTab = app.tabBars.buttons["Plan"]
+        XCTAssertTrue(planTab.waitForExistence(timeout: 60), "App did not finish loading the ski data")
+        sleep(3)  // let map tiles render for the screenshot
+        snapshot(app, "1-plan")
+
+        app.buttons["searchButton"].tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Sella")
+        sleep(1)
+        snapshot(app, "2-search")
+        app.buttons["Close"].tap()
+
+        app.buttons["preferencesButton"].tap()
+        snapshot(app, "3-preferences")
+        app.buttons["Done"].tap()
+
+        app.tabBars.buttons["Routes"].tap()
+        snapshot(app, "4-routes")
+
+        app.tabBars.buttons["Settings"].tap()
+        snapshot(app, "5-settings")
+    }
+
+    @MainActor
+    private func snapshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

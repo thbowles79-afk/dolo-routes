@@ -1,0 +1,45 @@
+name: TestFlight
+
+# Builds a signed release on a cloud Mac and uploads it to TestFlight.
+# First run: tick "bootstrap_signing" so fastlane match can create the certificate and profile.
+on:
+  workflow_dispatch:
+    inputs:
+      bootstrap_signing:
+        description: "First run only: create signing certificate & profile"
+        type: boolean
+        default: false
+      changelog:
+        description: "What to test (shown to testers)"
+        type: string
+        default: ""
+  push:
+    tags: ["v*"]
+
+concurrency: testflight
+
+jobs:
+  beta:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+      MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      TEAM_ID: ${{ secrets.TEAM_ID }}
+      BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+      MATCH_READONLY: ${{ inputs.bootstrap_signing && 'false' || 'true' }}
+      CHANGELOG: ${{ inputs.changelog }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/select-xcode.sh
+      - run: brew install xcodegen
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - run: bundle install
+      - run: ./scripts/ensure-skidata.sh
+      - run: bundle exec fastlane beta

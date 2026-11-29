@@ -1,0 +1,30 @@
+# Generated Xcode project and build output
+DoloRoutes.xcodeproj/
+App/Info.plist
+build/
+DerivedData/
+.build/
+.swiftpm/
+Packages/SkiCore/.build/
+Config/Local.xcconfig
+
+# fastlane
+fastlane/report.xml
+fastlane/README.md
+fastlane/test_output/
+*.ipa
+*.dSYM.zip
+
+# Secrets: never commit signing material
+*.p8
+*.p12
+*.mobileprovision
+*.cer
+
+# Python
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# OS
+.DS_Store

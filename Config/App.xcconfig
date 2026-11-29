@@ -1,0 +1,8 @@
+// Your app's identity. Change APP_BUNDLE_ID once to something unique to you, e.g.
+// ch.yourname.doloroutes, and register the same ID at developer.apple.com (docs/SETUP.md).
+// CI overrides both values from the BUNDLE_ID / TEAM_ID settings in GitHub.
+APP_BUNDLE_ID = com.example.doloroutes
+APP_TEAM_ID =
+
+// Optional, not committed: personal overrides for building on your own Mac.
+#include? "Local.xcconfig"

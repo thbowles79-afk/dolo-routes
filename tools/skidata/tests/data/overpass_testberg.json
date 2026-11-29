@@ -1,0 +1,346 @@
+{
+ "version": 0.6,
+ "generator": "fixture",
+ "elements": [
+  {
+   "type": "way",
+   "id": 100,
+   "nodes": [
+    1,
+    2
+   ],
+   "geometry": [
+    {
+     "lat": 46.5,
+     "lon": 11.8
+    },
+    {
+     "lat": 46.508,
+     "lon": 11.81
+    }
+   ],
+   "tags": {
+    "aerialway": "gondola",
+    "name": "Valley Gondola",
+    "aerialway:duration": "6"
+   }
+  },
+  {
+   "type": "way",
+   "id": 101,
+   "nodes": [
+    10,
+    11,
+    12
+   ],
+   "geometry": [
+    {
+     "lat": 46.5081,
+     "lon": 11.8102
+    },
+    {
+     "lat": 46.503,
+     "lon": 11.8135
+    },
+    {
+     "lat": 46.5002,
+     "lon": 11.8001
+    }
+   ],
+   "tags": {
+    "piste:type": "downhill",
+    "piste:difficulty": "easy",
+    "piste:name": "Easy Home",
+    "piste:ref": "1"
+   }
+  },
+  {
+   "type": "way",
+   "id": 102,
+   "nodes": [
+    10,
+    20,
+    12
+   ],
+   "geometry": [
+    {
+     "lat": 46.5081,
+     "lon": 11.8102
+    },
+    {
+     "lat": 46.5045,
+     "lon": 11.806
+    },
+    {
+     "lat": 46.5002,
+     "lon": 11.8001
+    }
+   ],
+   "tags": {
+    "piste:type": "downhill",
+    "piste:difficulty": "advanced"
+   }
+  },
+  {
+   "type": "way",
+   "id": 103,
+   "nodes": [
+    40,
+    41,
+    42
+   ],
+   "geometry": [
+    {
+     "lat": 46.5079,
+     "lon": 11.8104
+    },
+    {
+     "lat": 46.5083,
+     "lon": 11.8118
+    },
+    {
+     "lat": 46.5085,
+     "lon": 11.8129
+    }
+   ],
+   "tags": {
+    "piste:type": "downhill",
+    "piste:difficulty": "intermediate",
+    "name": "Panorama"
+   }
+  },
+  {
+   "type": "way",
+   "id": 104,
+   "nodes": [
+    30,
+    31
+   ],
+   "geometry": [
+    {
+     "lat": 46.5086,
+     "lon": 11.813
+    },
+    {
+     "lat": 46.515,
+     "lon": 11.82
+    }
+   ],
+   "tags": {
+    "aerialway": "chair_lift",
+    "name": "Upper Chair",
+    "ref": "C2"
+   }
+  },
+  {
+   "type": "way",
+   "id": 105,
+   "nodes": [
+    50,
+    51,
+    52
+   ],
+   "geometry": [
+    {
+     "lat": 46.5149,
+     "lon": 11.8199
+    },
+    {
+     "lat": 46.511,
+     "lon": 11.816
+    },
+    {
+     "lat": 46.5088,
+     "lon": 11.8132
+    }
+   ],
+   "tags": {
+    "piste:type": "downhill",
+    "piste:difficulty": "easy",
+    "piste:name": "Upper Bowl"
+   }
+  },
+  {
+   "type": "way",
+   "id": 106,
+   "nodes": [
+    60,
+    61,
+    62
+   ],
+   "geometry": [
+    {
+     "lat": 46.5151,
+     "lon": 11.8201
+    },
+    {
+     "lat": 46.504,
+     "lon": 11.81
+    },
+    {
+     "lat": 46.4999,
+     "lon": 11.7999
+    }
+   ],
+   "tags": {
+    "piste:type": "downhill",
+    "piste:difficulty": "intermediate",
+    "piste:name": "Valley Run"
+   }
+  },
+  {
+   "type": "way",
+   "id": 107,
+   "nodes": [
+    70,
+    71
+   ],
+   "geometry": [
+    {
+     "lat": 46.5003,
+     "lon": 11.8005
+    },
+    {
+     "lat": 46.502,
+     "lon": 11.803
+    }
+   ],
+   "tags": {
+    "aerialway": "t-bar",
+    "name": "Kids T-bar"
+   }
+  },
+  {
+   "type": "way",
+   "id": 108,
+   "nodes": [
+    80,
+    81
+   ],
+   "geometry": [
+    {
+     "lat": 46.5021,
+     "lon": 11.8031
+    },
+    {
+     "lat": 46.5004,
+     "lon": 11.8006
+    }
+   ],
+   "tags": {
+    "piste:type": "downhill",
+    "piste:difficulty": "novice",
+    "piste:name": "Kids slope"
+   }
+  },
+  {
+   "type": "way",
+   "id": 111,
+   "nodes": [
+    90,
+    91
+   ],
+   "geometry": [
+    {
+     "lat": 46.5,
+     "lon": 11.805
+    },
+    {
+     "lat": 46.501,
+     "lon": 11.806
+    }
+   ],
+   "tags": {
+    "aerialway": "goods"
+   }
+  },
+  {
+   "type": "way",
+   "id": 110,
+   "nodes": [
+    95,
+    96,
+    97,
+    95
+   ],
+   "geometry": [
+    {
+     "lat": 46.501,
+     "lon": 11.801
+    },
+    {
+     "lat": 46.501,
+     "lon": 11.802
+    },
+    {
+     "lat": 46.502,
+     "lon": 11.802
+    },
+    {
+     "lat": 46.501,
+     "lon": 11.801
+    }
+   ],
+   "tags": {
+    "piste:type": "downhill",
+    "area": "yes",
+    "piste:difficulty": "easy"
+   }
+  },
+  {
+   "type": "way",
+   "id": 109,
+   "nodes": [
+    900,
+    901,
+    902,
+    903,
+    900
+   ],
+   "geometry": [
+    {
+     "lat": 46.495,
+     "lon": 11.795
+    },
+    {
+     "lat": 46.495,
+     "lon": 11.825
+    },
+    {
+     "lat": 46.52,
+     "lon": 11.825
+    },
+    {
+     "lat": 46.52,
+     "lon": 11.795
+    },
+    {
+     "lat": 46.495,
+     "lon": 11.795
+    }
+   ],
+   "tags": {
+    "landuse": "winter_sports",
+    "name": "Testberg"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 200,
+   "members": [
+    {
+     "type": "way",
+     "ref": 102,
+     "role": ""
+    }
+   ],
+   "tags": {
+    "type": "route",
+    "route": "piste",
+    "piste:type": "downhill",
+    "name": "Black Wall",
+    "piste:ref": "2"
+   }
+  }
+ ]
+}

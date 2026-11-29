@@ -1,0 +1,522 @@
+{
+ "schema": 1,
+ "dataVersion": "20260101T000000Z",
+ "generatedAt": "2026-01-01T00:00:00Z",
+ "attribution": "Piste and lift data © OpenStreetMap contributors, available under the ODbL 1.0",
+ "bbox": [
+  11.79,
+  46.49,
+  11.83,
+  46.52
+ ],
+ "nodes": [
+  {
+   "id": 1,
+   "lon": 11.8,
+   "lat": 46.5
+  },
+  {
+   "id": 2,
+   "lon": 11.81,
+   "lat": 46.508
+  },
+  {
+   "id": 10,
+   "lon": 11.8102,
+   "lat": 46.5081
+  },
+  {
+   "id": 12,
+   "lon": 11.8001,
+   "lat": 46.5002
+  },
+  {
+   "id": 30,
+   "lon": 11.813,
+   "lat": 46.5086
+  },
+  {
+   "id": 31,
+   "lon": 11.82,
+   "lat": 46.515
+  },
+  {
+   "id": 40,
+   "lon": 11.8104,
+   "lat": 46.5079
+  },
+  {
+   "id": 42,
+   "lon": 11.8129,
+   "lat": 46.5085
+  },
+  {
+   "id": 50,
+   "lon": 11.8199,
+   "lat": 46.5149
+  },
+  {
+   "id": 52,
+   "lon": 11.8132,
+   "lat": 46.5088
+  },
+  {
+   "id": 60,
+   "lon": 11.8201,
+   "lat": 46.5151
+  },
+  {
+   "id": 62,
+   "lon": 11.7999,
+   "lat": 46.4999
+  },
+  {
+   "id": 70,
+   "lon": 11.8005,
+   "lat": 46.5003
+  },
+  {
+   "id": 71,
+   "lon": 11.803,
+   "lat": 46.502
+  },
+  {
+   "id": 80,
+   "lon": 11.8031,
+   "lat": 46.5021
+  },
+  {
+   "id": 81,
+   "lon": 11.8006,
+   "lat": 46.5004
+  }
+ ],
+ "edges": [
+  {
+   "id": "l100",
+   "kind": "lift",
+   "from": 1,
+   "to": 2,
+   "lengthM": 1173.5,
+   "geometry": [
+    [
+     11.8,
+     46.5
+    ],
+    [
+     11.81,
+     46.508
+    ]
+   ],
+   "name": "Valley Gondola",
+   "liftType": "gondola",
+   "durationS": 360.0,
+   "osmId": 100,
+   "area": "Testberg"
+  },
+  {
+   "id": "l104",
+   "kind": "lift",
+   "from": 30,
+   "to": 31,
+   "lengthM": 890.7,
+   "geometry": [
+    [
+     11.813,
+     46.5086
+    ],
+    [
+     11.82,
+     46.515
+    ]
+   ],
+   "name": "Upper Chair",
+   "ref": "C2",
+   "liftType": "chair_lift",
+   "osmId": 104,
+   "area": "Testberg"
+  },
+  {
+   "id": "l107",
+   "kind": "lift",
+   "from": 70,
+   "to": 71,
+   "lengthM": 269.0,
+   "geometry": [
+    [
+     11.8005,
+     46.5003
+    ],
+    [
+     11.803,
+     46.502
+    ]
+   ],
+   "name": "Kids T-bar",
+   "liftType": "t-bar",
+   "osmId": 107,
+   "area": "Testberg"
+  },
+  {
+   "id": "r101:10-12",
+   "kind": "run",
+   "from": 10,
+   "to": 12,
+   "lengthM": 1692.6,
+   "geometry": [
+    [
+     11.8102,
+     46.5081
+    ],
+    [
+     11.8135,
+     46.503
+    ],
+    [
+     11.8001,
+     46.5002
+    ]
+   ],
+   "name": "Easy Home",
+   "ref": "1",
+   "difficulty": "easy",
+   "osmId": 101,
+   "area": "Testberg"
+  },
+  {
+   "id": "r102:10-12",
+   "kind": "run",
+   "from": 10,
+   "to": 12,
+   "lengthM": 1171.1,
+   "geometry": [
+    [
+     11.8102,
+     46.5081
+    ],
+    [
+     11.806,
+     46.5045
+    ],
+    [
+     11.8001,
+     46.5002
+    ]
+   ],
+   "name": "Black Wall",
+   "ref": "2",
+   "difficulty": "advanced",
+   "osmId": 102,
+   "area": "Testberg"
+  },
+  {
+   "id": "r103:40-42",
+   "kind": "run",
+   "from": 40,
+   "to": 42,
+   "lengthM": 203.1,
+   "geometry": [
+    [
+     11.8104,
+     46.5079
+    ],
+    [
+     11.8118,
+     46.5083
+    ],
+    [
+     11.8129,
+     46.5085
+    ]
+   ],
+   "name": "Panorama",
+   "difficulty": "intermediate",
+   "osmId": 103,
+   "area": "Testberg"
+  },
+  {
+   "id": "r105:50-52",
+   "kind": "run",
+   "from": 50,
+   "to": 52,
+   "lengthM": 851.6,
+   "geometry": [
+    [
+     11.8199,
+     46.5149
+    ],
+    [
+     11.816,
+     46.511
+    ],
+    [
+     11.8132,
+     46.5088
+    ]
+   ],
+   "name": "Upper Bowl",
+   "difficulty": "easy",
+   "osmId": 105,
+   "area": "Testberg"
+  },
+  {
+   "id": "r106:60-62",
+   "kind": "run",
+   "from": 60,
+   "to": 62,
+   "lengthM": 2353.8,
+   "geometry": [
+    [
+     11.8201,
+     46.5151
+    ],
+    [
+     11.81,
+     46.504
+    ],
+    [
+     11.7999,
+     46.4999
+    ]
+   ],
+   "name": "Valley Run",
+   "difficulty": "intermediate",
+   "osmId": 106,
+   "area": "Testberg"
+  },
+  {
+   "id": "r108:80-81",
+   "kind": "run",
+   "from": 80,
+   "to": 81,
+   "lengthM": 269.0,
+   "geometry": [
+    [
+     11.8031,
+     46.5021
+    ],
+    [
+     11.8006,
+     46.5004
+    ]
+   ],
+   "name": "Kids slope",
+   "difficulty": "novice",
+   "osmId": 108,
+   "area": "Testberg"
+  },
+  {
+   "id": "x62-1",
+   "kind": "link",
+   "from": 62,
+   "to": 1,
+   "lengthM": 13.5,
+   "geometry": [
+    [
+     11.7999,
+     46.4999
+    ],
+    [
+     11.8,
+     46.5
+    ]
+   ]
+  },
+  {
+   "id": "x12-1",
+   "kind": "link",
+   "from": 12,
+   "to": 1,
+   "lengthM": 23.5,
+   "geometry": [
+    [
+     11.8001,
+     46.5002
+    ],
+    [
+     11.8,
+     46.5
+    ]
+   ]
+  },
+  {
+   "id": "x2-10",
+   "kind": "link",
+   "from": 2,
+   "to": 10,
+   "lengthM": 18.9,
+   "geometry": [
+    [
+     11.81,
+     46.508
+    ],
+    [
+     11.8102,
+     46.5081
+    ]
+   ]
+  },
+  {
+   "id": "x2-40",
+   "kind": "link",
+   "from": 2,
+   "to": 40,
+   "lengthM": 32.6,
+   "geometry": [
+    [
+     11.81,
+     46.508
+    ],
+    [
+     11.8104,
+     46.5079
+    ]
+   ]
+  },
+  {
+   "id": "x42-30",
+   "kind": "link",
+   "from": 42,
+   "to": 30,
+   "lengthM": 13.5,
+   "geometry": [
+    [
+     11.8129,
+     46.5085
+    ],
+    [
+     11.813,
+     46.5086
+    ]
+   ]
+  },
+  {
+   "id": "x52-30",
+   "kind": "link",
+   "from": 52,
+   "to": 30,
+   "lengthM": 27.0,
+   "geometry": [
+    [
+     11.8132,
+     46.5088
+    ],
+    [
+     11.813,
+     46.5086
+    ]
+   ]
+  },
+  {
+   "id": "x31-60",
+   "kind": "link",
+   "from": 31,
+   "to": 60,
+   "lengthM": 13.5,
+   "geometry": [
+    [
+     11.82,
+     46.515
+    ],
+    [
+     11.8201,
+     46.5151
+    ]
+   ]
+  },
+  {
+   "id": "x31-50",
+   "kind": "link",
+   "from": 31,
+   "to": 50,
+   "lengthM": 13.5,
+   "geometry": [
+    [
+     11.82,
+     46.515
+    ],
+    [
+     11.8199,
+     46.5149
+    ]
+   ]
+  },
+  {
+   "id": "x81-70",
+   "kind": "link",
+   "from": 81,
+   "to": 70,
+   "lengthM": 13.5,
+   "geometry": [
+    [
+     11.8006,
+     46.5004
+    ],
+    [
+     11.8005,
+     46.5003
+    ]
+   ]
+  },
+  {
+   "id": "x12-70",
+   "kind": "link",
+   "from": 12,
+   "to": 70,
+   "lengthM": 32.6,
+   "geometry": [
+    [
+     11.8001,
+     46.5002
+    ],
+    [
+     11.8005,
+     46.5003
+    ]
+   ]
+  },
+  {
+   "id": "x71-80",
+   "kind": "link",
+   "from": 71,
+   "to": 80,
+   "lengthM": 13.5,
+   "geometry": [
+    [
+     11.803,
+     46.502
+    ],
+    [
+     11.8031,
+     46.5021
+    ]
+   ]
+  }
+ ],
+ "regions": [
+  {
+   "id": "testberg",
+   "name": "Testberg",
+   "bbox": [
+    11.7803,
+    46.48641,
+    11.8397,
+    46.52859
+   ],
+   "minZoom": 8,
+   "maxZoom": 14,
+   "tileCount": 19,
+   "estimatedBytes": 665000
+  }
+ ],
+ "stats": {
+  "lifts": 3,
+  "runEdges": 6,
+  "linkEdges": 11,
+  "nodes": 16,
+  "runKm": 6.5,
+  "liftsInLoops": 3,
+  "liftsInLoopsShare": 1.0,
+  "largestComponentNodes": 12
+ }
+}

@@ -1,0 +1,265 @@
+"""Turn OSM lifts and pistes into a directed, routable ski network.
+
+Graph model
+-----------
+* Graph nodes are OSM node ids (plus their coordinates).
+* ``lift`` edges run bottom -> top (OSM convention: aerialways are drawn in travel direction).
+* ``run`` edges follow the piste way direction (OSM convention: downhill pistes are drawn
+  downhill). Runs are split at junctions so you can join or leave them mid-way.
+* ``link`` edges are short walks/skates that glue features together, because in OSM lifts
+  and pistes frequently do not share nodes (e.g. a run ends 20 m before the lift bottom).
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+
+from . import osm
+from .geo import GridIndex, LonLat, bbox_area_deg2, bbox_of, haversine_m, point_in_ring, polyline_length_m
+
+
+@dataclass(frozen=True)
+class SnapConfig:
+    lift_radius_m: float = 60.0  # run <-> lift station
+    lift_to_lift_m: float = 100.0  # top of one lift -> bottom of the next
+    run_radius_m: float = 35.0  # dangling run end/start -> another run
+
+
+@dataclass
+class Edge:
+    id: str
+    kind: str  # "lift" | "run" | "link"
+    frm: int
+    to: int
+    coords: list[LonLat]
+    length_m: float
+    name: str | None = None
+    ref: str | None = None
+    difficulty: str | None = None
+    lift_type: str | None = None
+    duration_s: float | None = None
+    osm_id: int | None = None
+    area: str | None = None
+
+
+@dataclass
+class Network:
+    nodes: dict[int, LonLat] = field(default_factory=dict)
+    edges: list[Edge] = field(default_factory=list)
+
+    def outgoing(self) -> dict[int, list[int]]:
+        out: dict[int, list[int]] = defaultdict(list)
+        for i, e in enumerate(self.edges):
+            out[e.frm].append(i)
+        return out
+
+
+def build_network(data: osm.OsmSkiData, snap: SnapConfig = SnapConfig()) -> Network:
+    coord: dict[int, LonLat] = {}
+    for way in data.lifts + data.runs:
+        for nid, c in zip(way.nodes, way.coords):
+            coord[nid] = c
+
+    # How many distinct run ways use each node; shared nodes are junctions.
+    run_use: Counter[int] = Counter()
+    for way in data.runs:
+        for nid in set(way.nodes):
+            run_use[nid] += 1
+    lift_bottoms = {w.nodes[0] for w in data.lifts}
+    lift_tops = {w.nodes[-1] for w in data.lifts}
+    run_starts = {w.nodes[0] for w in data.runs}
+    run_ends = {w.nodes[-1] for w in data.runs}
+    endpoints = lift_bottoms | lift_tops | run_starts | run_ends
+
+    split_nodes: set[int] = {n for n in run_use if run_use[n] >= 2 or n in endpoints}
+
+    # Spatial index of every run vertex: payload = (node id, run way id)
+    index = GridIndex(cell_m=100.0)
+    for way in data.runs:
+        for nid, c in zip(way.nodes, way.coords):
+            index.insert(c, (nid, way.id))
+
+    links: dict[tuple[int, int], None] = {}
+
+    def nearest_per_way(node: int, radius: float, exclude_way: int | None = None) -> list[int]:
+        best: dict[int, tuple[float, int]] = {}
+        for d, (nid, wid) in index.query(coord[node], radius):
+            if wid == exclude_way:
+                continue
+            if wid not in best or d < best[wid][0]:
+                best[wid] = (d, nid)
+        return [nid for _, nid in sorted(best.values())]
+
+    def add_link(a: int, b: int) -> None:
+        if a != b:
+            links[(a, b)] = None
+            if a in run_use:
+                split_nodes.add(a)
+            if b in run_use:
+                split_nodes.add(b)
+
+    for lift in data.lifts:
+        bottom, top = lift.nodes[0], lift.nodes[-1]
+        for v in nearest_per_way(bottom, snap.lift_radius_m):
+            add_link(v, bottom)  # ski into the lift
+        for v in nearest_per_way(top, snap.lift_radius_m):
+            add_link(top, v)  # leave the lift onto a run
+        for other in data.lifts:
+            if other.id != lift.id and haversine_m(coord[top], coord[other.nodes[0]]) <= snap.lift_to_lift_m:
+                add_link(top, other.nodes[0])
+
+    linked_targets = {b for (_, b) in links}
+    linked_sources = {a for (a, _) in links}
+    for way in data.runs:
+        end, start = way.nodes[-1], way.nodes[0]
+        if run_use[end] == 1 and end not in lift_bottoms and end not in linked_sources:
+            for v in nearest_per_way(end, snap.run_radius_m, exclude_way=way.id):
+                add_link(end, v)
+        if run_use[start] == 1 and start not in lift_tops and start not in linked_targets:
+            for v in nearest_per_way(start, snap.run_radius_m, exclude_way=way.id):
+                add_link(v, start)
+
+    net = Network()
+    seen_ids: Counter[str] = Counter()
+
+    def unique(eid: str) -> str:
+        seen_ids[eid] += 1
+        return eid if seen_ids[eid] == 1 else f"{eid}~{seen_ids[eid]}"
+
+    def add_edge(e: Edge) -> None:
+        net.edges.append(e)
+        net.nodes[e.frm] = coord[e.frm]
+        net.nodes[e.to] = coord[e.to]
+
+    for lift in data.lifts:
+        coords = lift.coords
+        add_edge(
+            Edge(
+                id=unique(f"l{lift.id}"),
+                kind="lift",
+                frm=lift.nodes[0],
+                to=lift.nodes[-1],
+                coords=coords,
+                length_m=round(polyline_length_m(coords), 1),
+                name=lift.tags.get("name"),
+                ref=lift.tags.get("ref"),
+                lift_type=lift.tags["aerialway"],
+                duration_s=osm.lift_duration_s(lift.tags),
+                osm_id=lift.id,
+            )
+        )
+
+    for way in data.runs:
+        name, ref, diff = osm.run_name(way.tags), osm.run_ref(way.tags), osm.run_difficulty(way.tags)
+        both = osm.is_bidirectional(way.tags)
+        start = 0
+        for i in range(1, len(way.nodes)):
+            if i == len(way.nodes) - 1 or way.nodes[i] in split_nodes:
+                seg_nodes = way.nodes[start : i + 1]
+                seg_coords = way.coords[start : i + 1]
+                start = i
+                if len(seg_nodes) < 2 or seg_nodes[0] == seg_nodes[-1]:
+                    continue
+                length = round(polyline_length_m(seg_coords), 1)
+                a, b = seg_nodes[0], seg_nodes[-1]
+                add_edge(Edge(unique(f"r{way.id}:{a}-{b}"), "run", a, b, seg_coords, length, name, ref, diff, osm_id=way.id))
+                if both:
+                    add_edge(
+                        Edge(unique(f"r{way.id}:{b}-{a}"), "run", b, a, list(reversed(seg_coords)), length, name, ref, diff, osm_id=way.id)
+                    )
+
+    for a, b in links:
+        seg = [coord[a], coord[b]]
+        add_edge(Edge(unique(f"x{a}-{b}"), "link", a, b, seg, round(haversine_m(*seg), 1)))
+
+    _assign_areas(net, data.areas)
+    return net
+
+
+def _assign_areas(net: Network, areas: list[osm.Area]) -> None:
+    """Label every lift/run with the smallest named winter_sports area containing its midpoint."""
+    if not areas:
+        return
+    boxes = [(a, bbox_of([p for r in a.rings for p in r])) for a in areas]
+    boxes.sort(key=lambda t: bbox_area_deg2(t[1]))
+    for e in net.edges:
+        if e.kind == "link":
+            continue
+        mid = e.coords[len(e.coords) // 2]
+        for area, b in boxes:
+            if b[0] <= mid[0] <= b[2] and b[1] <= mid[1] <= b[3] and any(point_in_ring(mid, r) for r in area.rings):
+                e.area = area.name
+                break
+
+
+# ---------------------------------------------------------------------------
+# Quality metrics
+
+def strongly_connected_components(net: Network) -> list[set[int]]:
+    """Iterative Tarjan over graph nodes."""
+    out = net.outgoing()
+    index_of: dict[int, int] = {}
+    low: dict[int, int] = {}
+    on_stack: set[int] = set()
+    stack: list[int] = []
+    comps: list[set[int]] = []
+    counter = 0
+    for root in net.nodes:
+        if root in index_of:
+            continue
+        work = [(root, 0)]
+        while work:
+            v, pi = work.pop()
+            if pi == 0:
+                index_of[v] = low[v] = counter
+                counter += 1
+                stack.append(v)
+                on_stack.add(v)
+            succ = out.get(v, [])
+            recurse = False
+            while pi < len(succ):
+                w = net.edges[succ[pi]].to
+                pi += 1
+                if w not in index_of:
+                    work.append((v, pi))
+                    work.append((w, 0))
+                    recurse = True
+                    break
+                if w in on_stack:
+                    low[v] = min(low[v], index_of[w])
+            if recurse:
+                continue
+            if low[v] == index_of[v]:
+                comp: set[int] = set()
+                while True:
+                    w = stack.pop()
+                    on_stack.discard(w)
+                    comp.add(w)
+                    if w == v:
+                        break
+                comps.append(comp)
+            if work:
+                parent = work[-1][0]
+                low[parent] = min(low[parent], low[v])
+    return comps
+
+
+def quality_report(net: Network) -> dict[str, float | int]:
+    lifts = [e for e in net.edges if e.kind == "lift"]
+    runs = [e for e in net.edges if e.kind == "run"]
+    comps = strongly_connected_components(net)
+    comp_of = {n: i for i, c in enumerate(comps) for n in c}
+    # A lift is "usable in a loop" when its bottom and top are in the same SCC.
+    loopable = sum(1 for e in lifts if comp_of.get(e.frm) == comp_of.get(e.to))
+    biggest = max((len(c) for c in comps), default=0)
+    return {
+        "lifts": len(lifts),
+        "runEdges": len(runs),
+        "linkEdges": sum(1 for e in net.edges if e.kind == "link"),
+        "nodes": len(net.nodes),
+        "runKm": round(sum(e.length_m for e in runs) / 1000.0, 1),
+        "liftsInLoops": loopable,
+        "liftsInLoopsShare": round(loopable / len(lifts), 3) if lifts else 0.0,
+        "largestComponentNodes": biggest,
+    }

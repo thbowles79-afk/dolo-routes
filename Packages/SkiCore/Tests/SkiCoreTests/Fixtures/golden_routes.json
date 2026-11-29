@@ -1,0 +1,151 @@
+{
+ "cases": [
+  {
+   "name": "black allowed takes the direct black run",
+   "waypoints": [
+    {
+     "edge": "l100"
+    },
+    {
+     "node": 1
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "advanced"
+   },
+   "expectedEdgeIDs": [
+    "l100",
+    "x2-10",
+    "r102:10-12",
+    "x12-1"
+   ],
+   "expectedSeconds": 768.261
+  },
+  {
+   "name": "blue only takes the easy detour",
+   "waypoints": [
+    {
+     "edge": "l100"
+    },
+    {
+     "node": 1
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "easy"
+   },
+   "expectedEdgeIDs": [
+    "l100",
+    "x2-10",
+    "r101:10-12",
+    "x12-1"
+   ],
+   "expectedSeconds": 797.133
+  },
+  {
+   "name": "valley to upper chair",
+   "waypoints": [
+    {
+     "node": 1
+    },
+    {
+     "edge": "l104"
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "intermediate"
+   },
+   "expectedEdgeIDs": [
+    "l100",
+    "x2-40",
+    "r103:40-42",
+    "x42-30",
+    "l104"
+   ],
+   "expectedSeconds": 902.338
+  },
+  {
+   "name": "round trip via upper chair back to valley",
+   "waypoints": [
+    {
+     "edge": "l100"
+    },
+    {
+     "edge": "l104"
+    },
+    {
+     "node": 1
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "intermediate"
+   },
+   "expectedEdgeIDs": [
+    "l100",
+    "x2-40",
+    "r103:40-42",
+    "x42-30",
+    "l104",
+    "x31-60",
+    "r106:60-62",
+    "x62-1"
+   ],
+   "expectedSeconds": 1326.961
+  },
+  {
+   "name": "kids slope needs the t-bar",
+   "waypoints": [
+    {
+     "node": 1
+    },
+    {
+     "edge": "l107"
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "easy"
+   },
+   "expectedEdgeIDs": [
+    "l100",
+    "x2-10",
+    "r101:10-12",
+    "x12-70",
+    "l107"
+   ],
+   "expectedSeconds": 954.383
+  },
+  {
+   "name": "avoiding drag lifts makes the kids slope unreachable",
+   "waypoints": [
+    {
+     "node": 1
+    },
+    {
+     "node": 71
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "easy",
+    "avoidDragLifts": true
+   },
+   "expectedEdgeIDs": null,
+   "expectedSeconds": null
+  },
+  {
+   "name": "red not allowed means no way from the upper chair to the valley",
+   "waypoints": [
+    {
+     "edge": "l104"
+    },
+    {
+     "node": 1
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "easy"
+   },
+   "expectedEdgeIDs": null,
+   "expectedSeconds": null
+  }
+ ]
+}

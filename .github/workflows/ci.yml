@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  data-pipeline:
+    name: Data pipeline tests (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: python -m pytest -q tools/skidata/tests
+
+  core:
+    name: Routing & guidance tests (Swift)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/select-xcode.sh
+      - run: swift test --package-path Packages/SkiCore
+
+  app:
+    name: Build app + UI smoke test
+    runs-on: macos-26
+    needs: core
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/select-xcode.sh
+      - run: brew install xcodegen
+      - run: ./scripts/ensure-skidata.sh
+      - run: xcodegen generate
+      - run: ./scripts/ui-test.sh
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: ignore
