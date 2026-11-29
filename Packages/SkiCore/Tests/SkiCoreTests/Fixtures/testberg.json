@@ -513,6 +513,7 @@
   "lifts": 3,
   "runEdges": 6,
   "linkEdges": 11,
+  "repairLinks": 0,
   "nodes": 16,
   "runKm": 6.5,
   "liftsInLoops": 3,

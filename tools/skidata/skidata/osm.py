@@ -55,6 +55,7 @@ class Area:
 class OsmSkiData:
     lifts: list[Way] = field(default_factory=list)
     runs: list[Way] = field(default_factory=list)
+    connections: list[Way] = field(default_factory=list)  # piste:type=connection (walk/skate links)
     areas: list[Area] = field(default_factory=list)
 
 
@@ -151,6 +152,8 @@ def parse_overpass(data: dict[str, Any]) -> OsmSkiData:
             nodes, coords = parsed
             if tags.get("aerialway") in LIFT_TYPES and not _is_inactive(tags):
                 out.lifts.append(Way(el["id"], nodes, coords, dict(tags)))
+            elif tags.get("piste:type") == "connection" and not _is_inactive(tags) and tags.get("area") != "yes":
+                out.connections.append(Way(el["id"], nodes, coords, dict(tags)))
             elif tags.get("piste:type") == "downhill" and not _is_inactive(tags):
                 if tags.get("area") == "yes":
                     continue  # piste polygons are not routable lines
