@@ -1,0 +1,29 @@
+{
+ "payload": {
+  "v": 1,
+  "n": "Testberg loop – über die Panorama",
+  "w": [
+   {
+    "edge": "l100"
+   },
+   {
+    "edge": "l104"
+   },
+   {
+    "node": 1
+   }
+  ],
+  "p": {
+   "maxDifficulty": "intermediate",
+   "ability": "sporty",
+   "avoidDragLifts": true,
+   "allowFreeride": false,
+   "avoidedEdgeIDs": [
+    "r102:10-12",
+    "l107"
+   ]
+  },
+  "d": "20260101T000000Z"
+ },
+ "encoded": "eyJkIjoiMjAyNjAxMDFUMDAwMDAwWiIsIm4iOiJUZXN0YmVyZyBsb29wIOKAkyDDvGJlciBkaWUgUGFub3JhbWEiLCJwIjp7ImFiaWxpdHkiOiJzcG9ydHkiLCJhbGxvd0ZyZWVyaWRlIjpmYWxzZSwiYXZvaWREcmFnTGlmdHMiOnRydWUsImF2b2lkZWRFZGdlSURzIjpbImwxMDciLCJyMTAyOjEwLTEyIl0sIm1heERpZmZpY3VsdHkiOiJpbnRlcm1lZGlhdGUifSwidiI6MSwidyI6W3siZWRnZSI6ImwxMDAifSx7ImVkZ2UiOiJsMTA0In0seyJub2RlIjoxfV19"
+}

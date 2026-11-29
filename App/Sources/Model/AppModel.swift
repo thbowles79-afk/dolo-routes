@@ -47,6 +47,8 @@ final class AppModel {
     var focus: FocusRequest? = nil
     /// Set while a saved route is open in the planner, so saving updates it.
     private(set) var editingRouteID: UUID? = nil
+    /// Name carried by an opened route link; the default name when saving it.
+    private(set) var importedName: String? = nil
 
     private(set) var savedRoutes: [SavedRoute] = []
     var lastError: String? = nil
@@ -146,6 +148,7 @@ final class AppModel {
         waypoints = []
         selectedEdgeID = nil
         editingRouteID = nil
+        importedName = nil
         preferences.avoidedEdgeIDs = []
     }
 
@@ -218,6 +221,7 @@ final class AppModel {
     }
 
     func defaultRouteName() -> String {
+        if let importedName, !importedName.isEmpty { return importedName }
         guard let first = waypoints.first else { return "My route" }
         return "From \(title(for: first).replacingOccurrences(of: "At ", with: ""))"
     }
@@ -251,6 +255,46 @@ final class AppModel {
             try store?.save(savedRoutes)
         } catch {
             lastError = "Couldn't save routes: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: Route links (shared with the web planner)
+
+    /// Where the web planner is hosted, from the WEB_PLANNER_URL build setting (optional).
+    var webPlannerURL: URL? {
+        guard let value = Bundle.main.object(forInfoDictionaryKey: "DoloWebPlannerURL") as? String,
+              value.hasPrefix("http"), let url = URL(string: value) else { return nil }
+        return url
+    }
+
+    /// A link that opens the route in the web planner (anyone) or, without a planner URL, in this app.
+    func shareURL(for link: RouteLink) -> URL? {
+        if let base = webPlannerURL { return try? link.webURL(base: base) }
+        return try? link.appURL()
+    }
+
+    func currentRouteLink() -> RouteLink? {
+        guard let route = plannedRoute else { return nil }
+        return RouteLink(route: route, name: editingRouteName ?? defaultRouteName(), dataVersion: network?.dataVersion)
+    }
+
+    /// Handles `doloroutes://route?r=…` and web planner links: opens the route in the planner.
+    func openLink(_ url: URL) {
+        guard let link = RouteLink(url: url) else {
+            lastError = "This link doesn't contain a Dolo Routes route."
+            return
+        }
+        preferences = link.preferences
+        waypoints = link.waypoints
+        editingRouteID = nil
+        importedName = link.name
+        selectedEdgeID = nil
+        selectedTab = .plan
+        if case .unknownWaypoint = planningError {
+            lastError = "This route was planned with different ski data, so some stops are missing. Remove them and pick them again."
+        }
+        if let coords = plannedRoute?.coordinates, let bounds = BoundingBox(covering: coords) {
+            focus = FocusRequest(bounds: bounds)
         }
     }
 

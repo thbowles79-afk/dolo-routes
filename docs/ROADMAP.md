@@ -9,8 +9,11 @@
       guidance with notifications, manual Next/Back
 - [x] Offline background maps per ski area within OpenFreeMap limits
 - [x] CI on macOS runners with screenshots, TestFlight via fastlane, monthly data refresh
+- [x] Web planner (PWA): plan, save offline, share links that open in the browser or the iPhone app
 
 ## Next, roughly by value
+1. **Universal links**: host `apple-app-site-association` with the web planner so web links open the iPhone app
+   directly (needs the Associated Domains capability)
 1. **Field feedback fixes** from the first day on snow (snapping radii, unnamed connectors, timings)
 2. **GPX recording + replay tests**: record real days, replay them through `GuidanceEngine` in tests
 3. **Vertical metres & elevation profile** per route (DEM in the pipeline)

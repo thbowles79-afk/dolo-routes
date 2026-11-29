@@ -184,3 +184,14 @@ def test_swift_fixtures_are_up_to_date():
     golden_disk = json.loads((fixtures.SWIFT_FIXTURES / "golden_routes.json").read_text())
     assert on_disk == json.loads(json.dumps(dataset))
     assert golden_disk == json.loads(json.dumps({"cases": golden}))
+    link_disk = json.loads((fixtures.SWIFT_FIXTURES / "route_link.json").read_text())
+    assert link_disk == json.loads(json.dumps(fixtures.route_link_fixture()))
+
+
+def test_route_link_encoding_is_canonical():
+    import base64
+    enc = fixtures.encode_route_link(fixtures.ROUTE_LINK_PAYLOAD)
+    assert "=" not in enc and "+" not in enc and "/" not in enc
+    text = base64.urlsafe_b64decode(enc + "=" * (-len(enc) % 4)).decode("utf-8")
+    assert text.startswith('{"d":"20260101T000000Z","n":"Testberg loop – über')
+    assert '"avoidedEdgeIDs":["l107","r102:10-12"]' in text

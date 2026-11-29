@@ -31,6 +31,7 @@ jobs:
       MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
       TEAM_ID: ${{ secrets.TEAM_ID }}
       BUNDLE_ID: ${{ vars.BUNDLE_ID }}
+      WEB_PLANNER_URL: ${{ vars.WEB_PLANNER_URL }}
       MATCH_READONLY: ${{ inputs.bootstrap_signing && 'false' || 'true' }}
       CHANGELOG: ${{ inputs.changelog }}
     steps:

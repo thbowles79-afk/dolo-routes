@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # to start the builds below (pushes made by Actions don't trigger workflows)
 
 jobs:
   refresh:
@@ -32,3 +33,12 @@ jobs:
           fi
           git commit -m "Refresh Dolomites ski data from OpenStreetMap"
           git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        id: commit
+      - name: Rebuild app and web planner with the new data
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run web.yml --ref main
+          gh workflow run ci.yml --ref main

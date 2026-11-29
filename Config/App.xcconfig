@@ -4,5 +4,10 @@
 APP_BUNDLE_ID = com.example.doloroutes
 APP_TEAM_ID =
 
+// Optional: where the web planner is hosted, so shared links open in any browser.
+// Note: xcconfig treats "//" as a comment, so write https:/$()/user.github.io/dolo-routes/
+// CI sets it from the WEB_PLANNER_URL repository variable instead.
+WEB_PLANNER_URL =
+
 // Optional, not committed: personal overrides for building on your own Mac.
 #include? "Local.xcconfig"

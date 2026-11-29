@@ -55,6 +55,11 @@ struct RoutePanel: View {
             Menu {
                 Button("Edit stops", systemImage: "list.number") { showStops = true }
                 Button("Return to start", systemImage: "arrow.uturn.backward") { model.returnToStart() }
+                if let link = model.currentRouteLink(), let url = model.shareURL(for: link) {
+                    ShareLink(item: url, subject: Text(link.name ?? "Ski route")) {
+                        Label("Share link", systemImage: "link")
+                    }
+                }
                 Button("Clear route", systemImage: "trash", role: .destructive) { model.clearPlan() }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title2)

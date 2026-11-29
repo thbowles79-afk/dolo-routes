@@ -28,3 +28,10 @@ __pycache__/
 
 # OS
 .DS_Store
+
+# Web planner
+web/node_modules/
+web/dist/
+web/public/data/
+web/test-results/
+web/playwright-report/

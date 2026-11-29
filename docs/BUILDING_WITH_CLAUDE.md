@@ -9,6 +9,10 @@
 | Device testing | **TestFlight** on your iPhone, ideally on the slopes |
 | Memory and conventions | `CLAUDE.md` plus the skills in `.claude/skills/` (`/ci-fix`, `/ship-testflight`) |
 
+**Web planner:** everything about `web/` can be built *and verified* inside a Claude session: typecheck, unit tests,
+and real-browser tests with screenshots (`make web-test`). It's the fastest place to try UX ideas before porting them
+to the iPhone app.
+
 ## The loop
 
 1. **Describe one slice of value** with acceptance criteria. Example:

@@ -50,6 +50,10 @@ targets:
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [location]
+        CFBundleURLTypes:
+          - CFBundleURLName: Dolo Routes route link
+            CFBundleURLSchemes: [doloroutes]
+        DoloWebPlannerURL: $(WEB_PLANNER_URL)
         NSLocationWhenInUseUsageDescription: >-
           Dolo Routes shows where you are on the ski map and ticks off the steps of your
           route as you ski. Your location never leaves your iPhone.

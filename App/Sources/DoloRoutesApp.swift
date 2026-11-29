@@ -56,5 +56,10 @@ struct RootView: View {
         .fullScreenCover(item: $model.activeFollow) { request in
             FollowView(request: request)
         }
+        .onOpenURL { url in
+            // Route links from the web planner or from friends. Don't hijack an active follow session.
+            guard model.activeFollow == nil else { return }
+            model.openLink(url)
+        }
     }
 }

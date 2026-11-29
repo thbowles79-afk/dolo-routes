@@ -1,0 +1,71 @@
+name: Web planner
+
+# Tests the web planner (unit + contract tests, real-browser end-to-end tests), then publishes it
+# to GitHub Pages from main. Pages needs a public repo on GitHub Free (or GitHub Pro for private).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "App/Resources/SkiData/**"
+      - "Packages/SkiCore/Tests/SkiCoreTests/Fixtures/**"
+      - ".github/workflows/web.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "Packages/SkiCore/Tests/SkiCoreTests/Fixtures/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: End-to-end tests (Chrome, demo data)
+        run: |
+          DOLO_DEMO_ONLY=1 npm run build
+          npx playwright test
+          npm run build   # rebuild with the real Dolomites data for publishing
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-screenshots
+          path: web/test-results
+          if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: web/dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

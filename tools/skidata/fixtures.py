@@ -20,6 +20,7 @@ Layout (not to scale):
 
 from __future__ import annotations
 
+import base64
 import json
 import sys
 from datetime import datetime, timezone
@@ -152,11 +153,39 @@ def build() -> tuple[dict, dict, list[dict]]:
     return raw, dataset, golden
 
 
+ROUTE_LINK_PAYLOAD = {
+    "v": 1,
+    "n": "Testberg loop – über die Panorama",  # non-ASCII on purpose: UTF-8 must survive
+    "w": [{"edge": "l100"}, {"edge": "l104"}, {"node": 1}],
+    "p": {
+        "maxDifficulty": "intermediate",
+        "ability": "sporty",
+        "avoidDragLifts": True,
+        "allowFreeride": False,
+        "avoidedEdgeIDs": ["r102:10-12", "l107"],
+    },
+    "d": "20260101T000000Z",
+}
+
+
+def encode_route_link(payload: dict) -> str:
+    """Canonical route-link encoding shared by the web planner (TS) and the iPhone app (Swift)."""
+    canonical = dict(payload)
+    canonical["p"] = {**payload["p"], "avoidedEdgeIDs": sorted(payload["p"]["avoidedEdgeIDs"])}
+    text = json.dumps(canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return base64.urlsafe_b64encode(text.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def route_link_fixture() -> dict:
+    return {"payload": ROUTE_LINK_PAYLOAD, "encoded": encode_route_link(ROUTE_LINK_PAYLOAD)}
+
+
 def main() -> int:
     raw, dataset, golden = build()
     write_json(raw, OVERPASS_FIXTURE, pretty=True)
     write_json(dataset, SWIFT_FIXTURES / "testberg.json", pretty=True)
     write_json({"cases": golden}, SWIFT_FIXTURES / "golden_routes.json", pretty=True)
+    write_json(route_link_fixture(), SWIFT_FIXTURES / "route_link.json", pretty=True)
     print(json.dumps([(g["name"], g["expectedEdgeIDs"]) for g in golden], indent=1))
     return 0
 

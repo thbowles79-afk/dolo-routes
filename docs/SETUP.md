@@ -59,7 +59,19 @@ builds consistent.
 3. Actions → **TestFlight** → Run workflow with **bootstrap_signing ✓** (first time only). Later runs: leave it unticked,
    or just push a tag like `v0.1.0`.
 
-## 5. Install
+## 5. Web planner (GitHub Pages)
+
+1. GitHub Pages is free for **public** repositories (private ones need GitHub Pro). The app repo contains no secrets,
+   so making it public is fine. Keep `ios-certificates` private either way. Alternative: any static host
+   (Cloudflare Pages, Netlify) serving `web/dist`.
+2. Repo → Settings → Pages → Source: **GitHub Actions**.
+3. Run Actions → **Web planner**. The site appears at `https://<you>.github.io/<repo>/`.
+4. Add a repository **variable** `WEB_PLANNER_URL` with that address (ending in `/`). The next TestFlight build then
+   shares routes as web links that anyone can open; without it the app shares `doloroutes://` links that only work
+   for people who have the app.
+5. On iPhone: open the site in Safari → Share → **Add to Home Screen** for an offline-capable planner.
+
+## 6. Install
 
 1. App Store Connect → your app → **TestFlight**. The build appears after Apple's processing.
 2. **Internal testing** (you, plus friends added as users in App Store Connect): create a group, add testers, add the build.

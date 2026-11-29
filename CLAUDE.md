@@ -10,6 +10,7 @@ them step by step on the mountain. Private app shipped to the owner and friends 
 | `tools/skidata/` | Python 3 (stdlib only) pipeline: OpenStreetMap via Overpass → routable network JSON (`App/Resources/SkiData/dolomites.json`). Also the **reference router** (`skidata/routing.py`). | `make test-data` (any OS) |
 | `Packages/SkiCore/` | Pure Swift 6 package: model + decoding, `CostModel`, `RoutePlanner` (Dijkstra), `RouteStepBuilder`, `GuidanceEngine`, `RouteFileStore`. No UIKit / MapLibre / CoreLocation. | `swift test --package-path Packages/SkiCore` (macOS CI) |
 | `App/` | SwiftUI app, iOS 18+, Swift 6, **MainActor default isolation**. MapLibre map lives in `App/Sources/Map/SkiMapView.swift`. | CI job `app` (build + UI test + screenshots) |
+| `web/` | Web planner: Vite + React 19 + TypeScript (strict), MapLibre GL JS. `src/core/` is a dependency-free TS port of the routing core; `src/ui`, `src/map` the UI; `scripts/sw-template.js` the offline service worker. | `make web-test` (any OS, runs here too) |
 | `project.yml` | XcodeGen spec. `DoloRoutes.xcodeproj` is generated: never edit or commit it. | `xcodegen generate` |
 | `fastlane/`, `.github/workflows/` | CI, TestFlight upload, monthly data refresh. | GitHub Actions |
 
@@ -19,7 +20,9 @@ them step by step on the mountain. Private app shipped to the owner and friends 
   `gh run watch`, then `gh run view <id> --log-failed` on failure.
 - UI changes: the `app` job uploads simulator screenshots as the `screenshots` artifact.
   `gh run download <id> -n screenshots -D /tmp/shots`, then look at the PNGs before claiming a UI change works.
-- Python tests run anywhere: `make test-data`.
+- Python tests run anywhere: `make test-data`. The web planner is fully testable without a Mac: `make web-test` runs the
+  typecheck, unit/contract tests and Playwright end-to-end tests in Chrome, and saves screenshots in
+  `web/test-results/screens/`. Look at them after UI changes.
 
 ## Contracts: keep these in sync
 
@@ -27,6 +30,10 @@ them step by step on the mountain. Private app shipped to the owner and friends 
   Breaking change → bump `schema` on both sides.
 - **Cost model**: `routing.py` ↔ `CostModel.swift`. After changing either, run `make fixtures` and commit the
   regenerated files; `PlannerTests.matchesPythonReferenceRoutes` fails if the two routers disagree.
+- **Web core**: `web/src/core/` mirrors SkiCore (cost model, planner, step text, formatting). `core.test.ts` runs the same
+  golden routes; keep step wording identical to `RouteStepBuilder` in Swift.
+- **Route links**: `RouteLink.swift` ↔ `web/src/core/routeLink.ts` ↔ `fixtures.py` (`route_link.json`). Canonical JSON with
+  sorted keys, base64url without padding; all three test suites assert byte-for-byte equality. Bump `v` for changes.
 - Test fixtures (`Packages/SkiCore/Tests/SkiCoreTests/Fixtures/`) are pipeline output: regenerate, don't hand-edit.
 
 ## Rules
@@ -48,6 +55,8 @@ make fixtures       # regenerate shared Python/Swift fixtures
 make data           # rebuild Dolomites dataset (needs internet; CI does this monthly)
 make test-core      # SkiCore tests (macOS / Swift 6)
 make ui-test        # macOS: build + UI smoke test + screenshots
+make web-dev        # web planner dev server
+make web-test       # web planner: typecheck + Vitest + Playwright (needs Google Chrome)
 ```
 
 Release to TestFlight: push a tag `vX.Y.Z`, or run the **TestFlight** workflow (see `/ship-testflight`).

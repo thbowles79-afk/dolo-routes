@@ -6,6 +6,7 @@ Plan, save and follow ski routes across the Dolomites on your iPhone.
 - **A route list you can follow.** Each route becomes a short list: *Ride Ciampinoi (gondola) → Ski Saslong (black) → Walk 120 m to Sochers…* with times and distances.
 - **Follow it on the mountain.** A big "next step" card, the map following you, and steps that tick off automatically from GPS, including with the phone locked in your pocket. Manual Next/Back for when GPS is unreliable.
 - **Works without signal.** Lifts, runs, routing and saved routes are bundled in the app; background maps can be downloaded per ski area.
+- **Web planner for everyone else.** Plan on a laptop or any phone (Android too), save routes in the browser (works offline once loaded), and share a link that opens the route in the browser or straight in the iPhone app.
 
 > The app doesn't know which lifts or runs are open today. Follow signage and the ski patrol.
 
@@ -23,9 +24,13 @@ OpenStreetMap ──Overpass──▶ tools/skidata (Python) ──▶ dolomites
                                                                                │
                                                      App (SwiftUI + MapLibre) ◀┘
                                                      Plan · Routes · Follow · Offline maps
+
+dolomites.json ──▶ web/ (React + MapLibre GL, TypeScript port of the routing core)
+                   plan · save offline (PWA) · share links ──doloroutes://──▶ iPhone app
 ```
 
 - **Data**: lifts (`aerialway=*`) and downhill pistes (`piste:type=downhill`) from OpenStreetMap, refreshed monthly by a GitHub Action. The ski network is small enough (a few MB) to ship inside the app.
+- **Three implementations, one answer**: the router exists in Python (reference), Swift (app) and TypeScript (web). Shared golden fixtures make all three return identical routes, and route links encode byte-for-byte the same in all three.
 - **Routing**: costs are expected seconds (lift ride + typical queue, run length ÷ speed for its difficulty and your pace, short walks between features). The Python pipeline contains a reference router; golden fixtures make sure the Swift planner gives identical answers.
 - **Map**: [MapLibre Native](https://maplibre.org) with free [OpenFreeMap](https://openfreemap.org) vector tiles (no API key). Any MapLibre style URL works (e.g. a topo style with your own key).
 - **Tooling**: Swift 6, SwiftUI, iOS 18+, XcodeGen, Swift Testing, fastlane, GitHub Actions (macOS runners). No Mac needed day to day; see below.
@@ -47,6 +52,7 @@ Developing with Claude: **[docs/BUILDING_WITH_CLAUDE.md](docs/BUILDING_WITH_CLAU
 | `App/` | SwiftUI app (Plan, Routes, Follow, Settings/Offline maps), UI tests |
 | `Packages/SkiCore/` | Platform-independent model, routing, guidance, persistence + tests |
 | `tools/skidata/` | OpenStreetMap → ski network pipeline, reference router, tests |
+| `web/` | Web planner: Vite + React + TypeScript, MapLibre GL, offline service worker, Vitest + Playwright |
 | `project.yml` | XcodeGen spec (the `.xcodeproj` is generated) |
 | `fastlane/`, `.github/workflows/` | TestFlight delivery, CI, monthly data refresh |
 | `CLAUDE.md`, `.claude/skills/` | Project memory and workflows for Claude Code |
@@ -55,6 +61,8 @@ Developing with Claude: **[docs/BUILDING_WITH_CLAUDE.md](docs/BUILDING_WITH_CLAU
 make test-data   # Python pipeline tests (any OS)
 make test-core   # Swift routing/guidance tests (macOS)
 make ui-test     # build + UI smoke test + screenshots (macOS)
+make web-test    # web planner: typecheck, unit/contract tests, Chrome end-to-end tests
+make web-dev     # web planner dev server on http://localhost:5173
 ```
 
 ## Data & licenses

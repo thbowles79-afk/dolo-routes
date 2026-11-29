@@ -79,6 +79,11 @@ struct RouteDetailView: View {
                         newName = route.name
                         renaming = true
                     }
+                    if let url = model.shareURL(for: RouteLink(saved: route)) {
+                        ShareLink(item: url, subject: Text(route.name), message: Text(route.summary)) {
+                            Label("Share link", systemImage: "link")
+                        }
+                    }
                     ShareLink(item: route.shareText) { Label("Share as text", systemImage: "square.and.arrow.up") }
                     Button("Delete", systemImage: "trash", role: .destructive) {
                         model.delete([route.id])
