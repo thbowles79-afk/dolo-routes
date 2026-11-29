@@ -67,6 +67,7 @@ def overpass_query(bbox: BBox, timeout_s: int = 300) -> str:
 (
   way["aerialway"~"^({lift_re})$"]({b});
   way["piste:type"="downhill"]({b});
+  way["piste:type"="connection"]({b});
   relation["piste:type"="downhill"]({b});
   way["landuse"="winter_sports"]({b});
   relation["landuse"="winter_sports"]({b});

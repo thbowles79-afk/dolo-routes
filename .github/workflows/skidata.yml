@@ -21,7 +21,17 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build dataset
-        run: python tools/skidata/build_dataset.py
+        run: |
+          mkdir -p build
+          python tools/skidata/build_dataset.py --save-raw build/overpass-raw.json
+      - name: Keep the raw OpenStreetMap response for debugging (7 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: overpass-raw
+          path: build/overpass-raw.json
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
