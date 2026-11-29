@@ -197,7 +197,11 @@ struct PreferencesSheet: View {
             }
             .navigationTitle("Route settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.accessibilityIdentifier("preferencesDone")
+                }
+            }
         }
         .presentationDetents([.medium, .large])
     }

@@ -26,10 +26,15 @@ final class DoloRoutesUITests: XCTestCase {
         sleep(1)
         snapshot(app, "2-search")
         app.buttons["Close"].tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForNonExistence(timeout: 10))
 
+        // Sheets animate: wait for each one instead of tapping straight away.
+        XCTAssertTrue(app.buttons["preferencesButton"].waitForExistence(timeout: 10))
         app.buttons["preferencesButton"].tap()
+        let done = app.buttons["preferencesDone"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "Route settings sheet did not open")
         snapshot(app, "3-preferences")
-        app.buttons["Done"].tap()
+        done.tap()
 
         app.tabBars.buttons["Routes"].tap()
         snapshot(app, "4-routes")
