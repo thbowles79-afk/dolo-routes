@@ -243,3 +243,14 @@ def test_gap_repair_never_bridges_far_gaps():
     ])
     net = build_network(osm.parse_overpass(raw))
     assert net.repairs == 0
+
+
+def test_gondolas_can_be_ridden_down_with_a_penalty(net):
+    down = ids(net)["l100-down"]
+    assert (down.frm, down.to, down.descent) == (2, 1, True)
+    assert "l104-down" not in ids(net)  # chairlifts stay one-way
+    up = edge_cost_s(ids(net)["l100"], Preferences())
+    assert edge_cost_s(down, Preferences()) == pytest.approx(up + 300.0)
+    # Skiing down still beats riding down when it's allowed...
+    route = plan(net, [{"edge": "l100"}, {"node": 1}], Preferences(max_difficulty="advanced"))
+    assert "l100-down" not in [net.edges[i].id for i in route]

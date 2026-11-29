@@ -34,6 +34,8 @@ export interface SkiEdge {
   durationS?: number;
   area?: string;
   osmId?: number;
+  /** A two-way lift (gondola, cable car) ridden from top to bottom. */
+  descent?: boolean;
   geometry: LonLat[];
 }
 

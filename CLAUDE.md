@@ -18,8 +18,11 @@ them step by step on the mountain. Private app shipped to the owner and friends 
 
 - Don't assume Xcode is available. Verify Swift changes by pushing a branch and reading CI:
   `gh run watch`, then `gh run view <id> --log-failed` on failure.
-- UI changes: the `app` job uploads simulator screenshots as the `screenshots` artifact.
-  `gh run download <id> -n screenshots -D /tmp/shots`, then look at the PNGs before claiming a UI change works.
+- UI changes: the `app` job uploads simulator screenshots as the `screenshots` artifact. Inside a Claude cloud
+  session artifact downloads are blocked (storage host not allowed); ask the owner to open the run page, or rely
+  on the UI test log (`gh run view <id> --log-failed`).
+- Data debugging without hammering Overpass: run the **Refresh ski data** workflow with `keep_raw` on a branch,
+  pull `debug/overpass-raw.json.gz`, then iterate locally with `build_dataset.py --input`. Don't merge `debug/`.
 - Python tests run anywhere: `make test-data`. The web planner is fully testable without a Mac: `make web-test` runs the
   typecheck, unit/contract tests and Playwright end-to-end tests in Chrome, and saves screenshots in
   `web/test-results/screens/`. Look at them after UI changes.
@@ -34,6 +37,8 @@ them step by step on the mountain. Private app shipped to the owner and friends 
   golden routes; keep step wording identical to `RouteStepBuilder` in Swift.
 - **Route links**: `RouteLink.swift` ↔ `web/src/core/routeLink.ts` ↔ `fixtures.py` (`route_link.json`). Canonical JSON with
   sorted keys, base64url without padding; all three test suites assert byte-for-byte equality. Bump `v` for changes.
+- **Two-way lifts**: gondolas and cable cars also get a `descent` edge (`l<id>-down`, +300 s penalty) in all three routers;
+  map layers and search hide descent edges.
 - Test fixtures (`Packages/SkiCore/Tests/SkiCoreTests/Fixtures/`) are pipeline output: regenerate, don't hand-edit.
 
 ## Rules

@@ -6,9 +6,10 @@ import Testing
 struct NetworkTests {
     @Test func decodesPipelineOutput() throws {
         let net = Fixtures.network
-        #expect(net.edges.filter { $0.kind == .lift }.count == 3)
+        #expect(net.edges.filter { $0.kind == .lift && !$0.isDescent }.count == 3)
+        #expect(net.edges.filter { $0.isDescent }.map(\.id) == ["l100-down"])
         #expect(net.edges.filter { $0.kind == .run }.count == 6)
-        #expect(net.edges.filter { $0.kind == .link }.count == 11)
+        #expect(net.edges.filter { $0.kind == .link }.count == 15)
         #expect(net.nodes.count == 16)
         #expect(net.dataVersion == "20260101T000000Z")
         #expect(net.attribution.contains("OpenStreetMap"))

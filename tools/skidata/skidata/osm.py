@@ -212,6 +212,17 @@ def run_difficulty(tags: dict[str, str]) -> str | None:
     return None
 
 
+# Gondolas and cable cars normally carry people down as well (e.g. Borest between Colfosco and
+# Corvara on the Sella Ronda). Chairlifts and drag lifts only when tagged oneway=no.
+_TWO_WAY_LIFTS = {"gondola", "cable_car"}
+
+
+def lift_two_way(tags: dict[str, str]) -> bool:
+    if tags.get("oneway") == "no":
+        return True
+    return tags.get("aerialway") in _TWO_WAY_LIFTS and tags.get("oneway") != "yes"
+
+
 def is_bidirectional(tags: dict[str, str]) -> bool:
     return tags.get("oneway") == "no" or tags.get("piste:oneway") == "no"
 

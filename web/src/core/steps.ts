@@ -87,7 +87,8 @@ function makeStep(id: number, d: Draft, title: string, nextTitle: string | undef
   switch (d.kind) {
     case 'lift': {
       const typeName = liftTypeName(main?.liftType);
-      const rideTitle = main?.name ? `${title} (${typeName.toLowerCase()})` : title;
+      const down = main?.descent ? ' down' : '';
+      const rideTitle = main?.name ? `${title}${down} (${typeName.toLowerCase()})` : `${title}${down}`;
       const step: RouteStep = {
         ...base,
         kind: 'lift',

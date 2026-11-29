@@ -143,7 +143,8 @@ public enum RouteStepBuilder {
         case .lift:
             let type = main?.liftType
             let typeName = type?.displayName ?? "Lift"
-            let rideTitle = (main?.name?.isEmpty == false) ? "\(title) (\(typeName.lowercased()))" : title
+            let down = main?.isDescent == true ? " down" : ""
+            let rideTitle = (main?.name?.isEmpty == false) ? "\(title)\(down) (\(typeName.lowercased()))" : "\(title)\(down)"
             return RouteStep(
                 id: index, kind: .lift, title: title,
                 instruction: "Ride \(rideTitle)",

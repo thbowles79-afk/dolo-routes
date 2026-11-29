@@ -106,13 +106,11 @@
     "maxDifficulty": "easy"
    },
    "expectedEdgeIDs": [
-    "l100",
-    "x2-10",
-    "r101:10-12",
+    "x1-12",
     "x12-70",
     "l107"
    ],
-   "expectedSeconds": 954.383
+   "expectedSeconds": 236.417
   },
   {
    "name": "avoiding drag lifts makes the kids slope unreachable",

@@ -27,8 +27,9 @@ class SnapConfig:
     connection_radius_m: float = 40.0  # ends of mapped connection pistes -> runs/lift stations
     # Gap repair: OSM often leaves short gaps (a run ending 120 m from the next lift in a village).
     # Only applied where the graph would otherwise be stuck, so it never shortcuts a normal route.
-    repair_lift_m: float = 150.0  # dead end / orphan lift station -> lift station
+    repair_lift_m: float = 150.0  # dead end -> lift station
     repair_run_m: float = 100.0  # dead end -> another run
+    repair_orphan_m: float = 300.0  # lift station nobody can reach <- runs (village walks, e.g. Arabba)
 
 
 @dataclass
@@ -46,6 +47,7 @@ class Edge:
     duration_s: float | None = None
     osm_id: int | None = None
     area: str | None = None
+    descent: bool = False  # a two-way lift ridden top -> bottom
 
 
 @dataclass
@@ -125,10 +127,15 @@ def build_network(data: osm.OsmSkiData, snap: SnapConfig = SnapConfig()) -> Netw
 
     for lift in data.lifts:
         bottom, top = lift.nodes[0], lift.nodes[-1]
+        two_way = osm.lift_two_way(lift.tags)
         for v in nearest_per_way(bottom, snap.lift_radius_m):
             add_link(v, bottom)  # ski into the lift
+            if two_way:
+                add_link(bottom, v)  # ...or arrive by riding it down
         for v in nearest_per_way(top, snap.lift_radius_m):
             add_link(top, v)  # leave the lift onto a run
+            if two_way:
+                add_link(v, top)  # ...or board at the top to ride down
         for other in data.lifts:
             if other.id != lift.id and haversine_m(coord[top], coord[other.nodes[0]]) <= snap.lift_to_lift_m:
                 add_link(top, other.nodes[0])
@@ -194,6 +201,23 @@ def build_network(data: osm.OsmSkiData, snap: SnapConfig = SnapConfig()) -> Netw
                     osm_id=lift.id,
                 )
             )
+            if osm.lift_two_way(lift.tags):
+                add_edge(
+                    Edge(
+                        id=unique(f"l{lift.id}-down"),
+                        kind="lift",
+                        frm=lift.nodes[-1],
+                        to=lift.nodes[0],
+                        coords=list(reversed(coords)),
+                        length_m=round(polyline_length_m(coords), 1),
+                        name=lift.tags.get("name"),
+                        ref=lift.tags.get("ref"),
+                        lift_type=lift.tags["aerialway"],
+                        duration_s=osm.lift_duration_s(lift.tags),
+                        osm_id=lift.id,
+                        descent=True,
+                    )
+                )
 
         for way in data.runs:
             name, ref, diff = osm.run_name(way.tags), osm.run_ref(way.tags), osm.run_difficulty(way.tags)
@@ -223,7 +247,6 @@ def build_network(data: osm.OsmSkiData, snap: SnapConfig = SnapConfig()) -> Netw
     # Gap repair: give dead ends a way out and orphan lift stations a way in.
     for _ in range(2):
         out_deg: Counter[int] = Counter(e.frm for e in net.edges)
-        in_deg: Counter[int] = Counter(e.to for e in net.edges)
         changed = False
         for n in list(net.nodes):
             if out_deg[n]:
@@ -234,10 +257,12 @@ def build_network(data: osm.OsmSkiData, snap: SnapConfig = SnapConfig()) -> Netw
                 continue
             for v in nearest_per_way(n, snap.repair_run_m, exclude_ways=run_ways_of.get(n))[:2]:
                 changed |= add_link(n, v, repair=True)
+        # Arriving by riding the same lift down doesn't count as a way in.
+        reachable_in: Counter[int] = Counter(e.to for e in net.edges if not e.descent)
         for bottom in lift_bottoms:
-            if in_deg[bottom]:
+            if reachable_in[bottom]:
                 continue
-            for v in nearest_per_way(bottom, snap.repair_lift_m)[:3]:
+            for v in nearest_per_way(bottom, snap.repair_orphan_m)[:3]:
                 changed |= add_link(v, bottom, repair=True)
         if not changed:
             break
@@ -329,7 +354,7 @@ def strongly_connected_components(net: Network) -> list[set[int]]:
 
 
 def quality_report(net: Network) -> dict[str, float | int]:
-    lifts = [e for e in net.edges if e.kind == "lift"]
+    lifts = [e for e in net.edges if e.kind == "lift" and not e.descent]  # physical lifts
     runs = [e for e in net.edges if e.kind == "run"]
     comps = strongly_connected_components(net)
     comp_of = {n: i for i, c in enumerate(comps) for n in c}

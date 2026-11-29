@@ -82,7 +82,7 @@ function networkGeoJSON(net: SkiNetwork): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
     features: net.edges
-      .filter((e) => e.kind !== 'link')
+      .filter((e) => e.kind !== 'link' && !e.descent) // a gondola's way down shares its line
       .map((e) => ({
         type: 'Feature',
         properties: {

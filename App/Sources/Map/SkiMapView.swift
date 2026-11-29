@@ -101,7 +101,7 @@ struct SkiMapView: UIViewRepresentable {
         private func installLayers(in style: MLNStyle) {
             if let network = parent.network {
                 let features: [MLNPolylineFeature] = network.edges.compactMap { edge in
-                    guard edge.kind != .link else { return nil }
+                    guard edge.kind != .link, !edge.isDescent else { return nil }  // way down shares the line
                     let coords = edge.geometry.map { $0.clCoordinate }
                     let feature = MLNPolylineFeature(coordinates: coords, count: UInt(coords.count))
                     feature.identifier = edge.id

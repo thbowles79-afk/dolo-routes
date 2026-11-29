@@ -23,9 +23,10 @@ function mustPlan(w: Waypoint[], p: Partial<RoutePreferences> = {}) {
 
 describe('dataset', () => {
   it('decodes pipeline output', () => {
-    expect(net.edges.filter((e) => e.kind === 'lift')).toHaveLength(3);
+    expect(net.edges.filter((e) => e.kind === 'lift' && !e.descent)).toHaveLength(3);
+    expect(net.edges.filter((e) => e.kind === 'lift' && e.descent).map((e) => e.id)).toEqual(['l100-down']);
     expect(net.edges.filter((e) => e.kind === 'run')).toHaveLength(6);
-    expect(net.edges.filter((e) => e.kind === 'link')).toHaveLength(11);
+    expect(net.edges.filter((e) => e.kind === 'link')).toHaveLength(15);
     expect(net.nodes.size).toBe(16);
     expect(net.edge('l100')).toMatchObject({ liftType: 'gondola', durationS: 360, area: 'Testberg', from: 1, to: 2 });
     expect(net.edge('r102:10-12')?.name).toBe('Black Wall');
@@ -95,6 +96,15 @@ describe('planner', () => {
   it('honours avoided edges', () => {
     const route = mustPlan([{ edge: 'l100' }, { node: 1 }], { avoidedEdgeIDs: ['r102:10-12'] });
     expect(route.edgeIDs).toContain('r101:10-12');
+  });
+
+  it('rides a gondola down only when skiing is not an option', () => {
+    // From the gondola top to the valley with blue only: the easy run wins over riding down.
+    expect(mustPlan([{ edge: 'l100' }, { node: 1 }], { maxDifficulty: 'easy' }).edgeIDs).not.toContain('l100-down');
+    // Avoid both runs: now riding down is the way back.
+    const r = mustPlan([{ edge: 'l100' }, { node: 1 }], { avoidedEdgeIDs: ['r101:10-12', 'r102:10-12'] });
+    expect(r.edgeIDs).toContain('l100-down');
+    expect(r.steps.map((s) => s.instruction)).toContain('Ride Valley Gondola down (gondola)');
   });
 
   it('same place is an empty path', () => {

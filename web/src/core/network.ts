@@ -169,6 +169,7 @@ export class SkiNetwork {
       if (typeof e.durationS === 'number') edge.durationS = e.durationS;
       if (typeof e.area === 'string') edge.area = e.area;
       if (typeof e.osmId === 'number') edge.osmId = e.osmId;
+      if (e.descent === true) edge.descent = true;
       edges.push(edge);
     }
     return new SkiNetwork({
@@ -211,7 +212,7 @@ export class SkiNetwork {
     if (!q) return [];
     const groups = new Map<string, { edges: SkiEdge[]; score: number }>();
     for (const e of this.edges) {
-      if (e.kind === 'link' || !isNamed(e)) continue;
+      if (e.kind === 'link' || e.descent || !isNamed(e)) continue;
       const title = displayName(e);
       const hay = [title, e.ref ?? '', e.area ?? ''];
       let score = Infinity;
