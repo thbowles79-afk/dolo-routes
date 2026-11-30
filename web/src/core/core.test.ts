@@ -6,6 +6,7 @@ import { SkiNetwork, SkiDataError } from './network';
 import { plan, routeCoordinates, shortestPath } from './planner';
 import { decodeRouteLink, encodeRouteLink, linkFromHash } from './routeLink';
 import { shareText } from './steps';
+import { prefsForTour } from './tours';
 import type { RoutePreferences, Waypoint } from './types';
 import { DEFAULT_PREFERENCES } from './types';
 
@@ -35,6 +36,18 @@ describe('dataset', () => {
       kind: 'bus', from: 1, to: 30, durationS: 360, intervalS: 1200,
       name: 'Testberg shuttle', fromStop: 'Testberg valley', toStop: 'Upper Chair', note: 'Free with the ski pass',
     });
+  });
+
+  it('decodes ready-made tours', () => {
+    expect(net.tours).toEqual([
+      {
+        id: 'testberg-loop',
+        name: 'Testberg loop',
+        description: 'Valley Gondola, Panorama, Upper Chair and the Valley Run home.',
+        waypoints: [{ edge: 'l100' }, { edge: 'l104' }, { node: 1 }],
+        prefs: { maxDifficulty: 'intermediate' },
+      },
+    ]);
   });
 
   it('keeps ski buses out of search', () => {
@@ -126,6 +139,17 @@ describe('planner', () => {
     expect(bus.instruction).toBe('Take Testberg shuttle to Upper Chair');
     expect(bus.detail).toBe('From Testberg valley · 6 min ride · about every 20 min · Free with the ski pass · check the timetable');
     expect(bus.seconds).toBe(360 + 600); // ride + half the interval
+  });
+
+  it('loads a tour with the limits it needs, never lowering any', () => {
+    const tour = net.tours[0]!;
+    const blue = prefsForTour({ ...DEFAULT_PREFERENCES, maxDifficulty: 'easy', ability: 'sporty', avoidedEdgeIDs: ['l107'] }, tour);
+    expect(blue).toMatchObject({ maxDifficulty: 'intermediate', ability: 'sporty', avoidedEdgeIDs: [] });
+    expect(blue.useSkiBuses).toBeUndefined();
+    expect(prefsForTour({ ...DEFAULT_PREFERENCES, maxDifficulty: 'expert' }, tour).maxDifficulty).toBe('expert');
+    expect(prefsForTour(DEFAULT_PREFERENCES, { ...tour, prefs: { useSkiBuses: true } }).useSkiBuses).toBe(true);
+    const r = mustPlan(tour.waypoints, prefsForTour(DEFAULT_PREFERENCES, tour));
+    expect(r.steps.map((s) => s.title)).toEqual(['Valley Gondola', 'Panorama', 'Upper Chair', 'Valley Run']);
   });
 
   it('same place is an empty path', () => {

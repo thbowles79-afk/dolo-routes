@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT))
 
 import fixtures  # noqa: E402
 from build_dataset import DOLOMITES_BBOX, main as build_main  # noqa: E402
-from skidata import buses, osm  # noqa: E402
+from skidata import buses, osm, tours  # noqa: E402
 from skidata.geo import haversine_m, tile_count  # noqa: E402
 from skidata.graph import Edge, Network, build_network, quality_report  # noqa: E402
 from skidata.regions import MAX_TILES, build_regions  # noqa: E402
@@ -382,3 +382,40 @@ def test_ski_buses_close_the_gaps_between_ski_areas(dolomites, start, goal, line
     route = plan(dolomites, wps, Preferences(max_difficulty="advanced", use_ski_buses=True))
     assert route is not None and any(dolomites.edges[i].id.startswith(line) for i in route)
     assert route_seconds(dolomites, route, Preferences()) < 3 * 3600
+
+
+# --- ready-made tours & classic-route checks ------------------------------------------------
+
+DATASET = fixtures.REPO / "App" / "Resources" / "SkiData" / "dolomites.json"
+
+
+def test_tours_resolve_to_route_link_waypoints():
+    net = build_network(osm.parse_overpass(fixtures.overpass_fixture()))
+    (loop,) = tours.resolve(net, fixtures.TESTBERG_TOURS)
+    assert loop["waypoints"] == [{"edge": "l100"}, {"edge": "l104"}, {"node": 1}]
+    assert loop["prefs"] == {"maxDifficulty": "intermediate"}
+    with pytest.raises(tours.TourError, match="999"):
+        tours.resolve(net, [{**fixtures.TESTBERG_TOURS[0], "stops": [{"lift": 999}]}])
+
+
+@pytest.fixture(scope="module")
+def shipped_tours():
+    return {t["id"]: t for t in json.loads(DATASET.read_text()).get("tours", [])}
+
+
+@pytest.mark.parametrize("tour", tours.load(), ids=lambda t: t["id"])
+def test_classic_route_still_works(dolomites, shipped_tours, tour):
+    """Classic-route check. The monthly data refresh runs this suite before it publishes new data, so a change
+    in OpenStreetMap that breaks a classic tour (or sends it on a detour) keeps the old data in place."""
+    shipped = shipped_tours.get(tour["id"])
+    assert shipped is not None, f"{tour['name']} is missing from the dataset: a lift it needs is gone"
+    prefs = Preferences.from_json(shipped["prefs"])
+    wps = shipped["waypoints"]
+    route = plan(dolomites, wps, prefs)
+    assert route is not None, f"{tour['name']} can't be planned any more"
+    minutes = route_seconds(dolomites, route, prefs) / 60
+    assert minutes <= tour["check"]["maxMinutes"], f"{tour['name']} now takes {minutes:.0f} min"
+    for i, (a, b) in enumerate(zip(wps, wps[1:]), start=1):
+        leg = plan(dolomites, [a, b], prefs)
+        leg_min = route_seconds(dolomites, leg, prefs) / 60 if leg else float("inf")
+        assert leg_min <= tour["check"]["maxLegMinutes"], f"{tour['name']}: stop {i} to {i + 1} takes {leg_min:.0f} min"

@@ -239,6 +239,18 @@ final class AppModel {
         persist()
     }
 
+    /// Loads a ready-made tour as a new, editable route, raising the limits to what the tour needs.
+    func loadTour(_ tour: Tour) {
+        preferences = preferences.applying(tour)
+        waypoints = tour.waypoints
+        editingRouteID = nil
+        importedName = tour.name
+        selectedEdgeID = nil
+        if let coords = plannedRoute?.coordinates, let bounds = BoundingBox(covering: coords) {
+            focus = FocusRequest(bounds: bounds)
+        }
+    }
+
     /// Opens a saved route in the planner (re-plans with the current ski data).
     func edit(_ route: SavedRoute) {
         preferences = route.preferences

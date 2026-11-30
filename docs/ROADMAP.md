@@ -10,6 +10,7 @@
 - [x] Offline background maps per ski area within OpenFreeMap limits
 - [x] CI on macOS runners with screenshots, TestFlight via fastlane, monthly data refresh
 - [x] Web planner (PWA): plan, save offline, share links that open in the browser or the iPhone app
+- [x] Ready-made tours (Sella Ronda green and orange, Lagazuoi) and classic-route checks that gate the monthly data refresh
 - [x] Ski buses (off by default): hand-curated connections between ski areas with typical ride time and
       interval, in all three routers (`tools/skidata/data/ski_buses.json`)
 
@@ -21,7 +22,7 @@
 1. **Field feedback fixes** from the first day on snow (snapping radii, unnamed connectors, timings)
 2. **GPX recording + replay tests**: record real days, replay them through `GuidanceEngine` in tests
 3. **Vertical metres & elevation profile** per route (DEM in the pipeline)
-4. **Classic tours as presets**: Sella Ronda (both directions), Great War Tour, Giro dei Rifugi, as editable routes
+4. **More tours**: Grande Guerra (needs the S41/S42 ski buses), Giro dei Rifugi
 5. **Live Activity + Apple Watch**: next step on the lock screen and wrist
 6. **Huts & lunch stops** (rifugi from OSM) as waypoints with opening info
 7. **iCloud sync** (SwiftData + CloudKit) and **share a route as a link** to friends with the app

@@ -1,0 +1,64 @@
+{
+  "about": "Ready-made tours, shown in the apps and planned on every new dataset by the classic-route checks (tests/test_pipeline.py). Stops name lifts by OSM way id: {\"lift\": id} rides it, {\"liftBottom\": id} is its valley station. 'prefs' are the least a tour needs (the apps raise the user's limits to them). 'check' bounds catch detours: the whole tour and every leg between two stops must stay within these minutes.",
+  "tours": [
+    {
+      "id": "sellaronda-green",
+      "name": "Sella Ronda green (counter-clockwise)",
+      "description": "Around the Sella group counter-clockwise, following the green signs. Starts and ends at the Ciampinoi gondola in Selva. Needs red runs. Start early and aim to be over the last pass by about 15:30.",
+      "prefs": { "maxDifficulty": "intermediate" },
+      "stops": [
+        { "lift": 41990867 },
+        { "lift": 24310102 },
+        { "lift": 688639145 },
+        { "lift": 24310104 },
+        { "lift": 28461144 },
+        { "lift": 24310196 },
+        { "lift": 24310198 },
+        { "lift": 255213779 },
+        { "lift": 24310345 },
+        { "lift": 24310347 },
+        { "lift": 24310356 },
+        { "lift": 321146973 },
+        { "lift": 24310433 },
+        { "lift": 24310435 },
+        { "lift": 688644462 },
+        { "lift": 24310614 },
+        { "lift": 24310616 },
+        { "liftBottom": 41990867 }
+      ],
+      "check": { "maxMinutes": 200, "maxLegMinutes": 32 }
+    },
+    {
+      "id": "sellaronda-orange",
+      "name": "Sella Ronda orange (clockwise)",
+      "description": "Around the Sella group clockwise, following the orange signs. Starts and ends at the Dantercëpies gondola in Selva. Needs red runs. Start early and aim to be over the last pass by about 15:30.",
+      "prefs": { "maxDifficulty": "intermediate" },
+      "stops": [
+        { "lift": 428982792 },
+        { "lift": 688623161 },
+        { "lift": 20851786 },
+        { "lift": 28461157 },
+        { "lift": 465145724 },
+        { "lift": 199488366 },
+        { "lift": 28461153 },
+        { "lift": 28461142 },
+        { "lift": 49068270 },
+        { "lift": 44283168 },
+        { "liftBottom": 428982792 }
+      ],
+      "check": { "maxMinutes": 210, "maxLegMinutes": 50 }
+    },
+    {
+      "id": "lagazuoi",
+      "name": "Lagazuoi tour from Armentarola",
+      "description": "Shuttle from Armentarola up to Passo Falzarego (paid), the Lagazuoi cable car, then the Lagazuoi and the long Armentarola run back down. Uses ski buses. Check the shuttle and cable car times.",
+      "prefs": { "maxDifficulty": "intermediate", "useSkiBuses": true },
+      "stops": [
+        { "liftBottom": 48857426 },
+        { "lift": 32126810 },
+        { "liftBottom": 48857426 }
+      ],
+      "check": { "maxMinutes": 75, "maxLegMinutes": 45 }
+    }
+  ]
+}

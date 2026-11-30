@@ -1,6 +1,6 @@
 import { distance } from './geo';
 import { formatDistance } from './format';
-import type { Difficulty, EdgeKind, LiftType, LonLat, OfflineRegion, SkiEdge } from './types';
+import type { Difficulty, EdgeKind, LiftType, LonLat, OfflineRegion, SkiEdge, Tour } from './types';
 import { DIFFICULTIES, LIFT_TYPES } from './types';
 
 export const SUPPORTED_SCHEMA = 2;
@@ -104,6 +104,7 @@ export class SkiNetwork {
   readonly nodes: Map<number, LonLat>;
   readonly edges: SkiEdge[];
   readonly regions: OfflineRegion[];
+  readonly tours: Tour[];
   readonly dataVersion: string;
   readonly generatedAt: string;
   readonly attribution: string;
@@ -115,6 +116,7 @@ export class SkiNetwork {
     nodes: Map<number, LonLat>;
     edges: SkiEdge[];
     regions?: OfflineRegion[];
+    tours?: Tour[];
     dataVersion?: string;
     generatedAt?: string;
     attribution?: string;
@@ -123,6 +125,7 @@ export class SkiNetwork {
     this.nodes = init.nodes;
     this.edges = init.edges;
     this.regions = init.regions ?? [];
+    this.tours = init.tours ?? [];
     this.dataVersion = init.dataVersion ?? 'dev';
     this.generatedAt = init.generatedAt ?? '';
     this.attribution = init.attribution ?? '';
@@ -182,6 +185,7 @@ export class SkiNetwork {
       nodes,
       edges,
       regions: (d.regions as OfflineRegion[]) ?? [],
+      tours: Array.isArray(d.tours) ? (d.tours as Tour[]).filter((t) => t && typeof t.id === 'string' && Array.isArray(t.waypoints)) : [],
       dataVersion: String(d.dataVersion ?? 'dev'),
       generatedAt: String(d.generatedAt ?? ''),
       attribution: String(d.attribution ?? ''),

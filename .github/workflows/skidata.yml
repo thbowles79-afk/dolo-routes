@@ -29,6 +29,10 @@ jobs:
         run: |
           mkdir -p build
           python tools/skidata/build_dataset.py --save-raw build/overpass-raw.json
+      - name: Classic-route checks (a failure keeps the old data)
+        run: |
+          pip install pytest
+          python -m pytest -q tools/skidata/tests
       - name: Keep the raw OpenStreetMap response for debugging (7 days)
         if: always()
         uses: actions/upload-artifact@v4

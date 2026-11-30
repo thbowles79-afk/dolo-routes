@@ -97,6 +97,18 @@ struct PlannerTests {
         #expect(try JSONDecoder().decode(RoutePreferences.self, from: Data(on.utf8)).useSkiBuses)
     }
 
+    @Test func loadingATourRaisesLimitsButNeverLowersThem() throws {
+        let tour = try #require(Fixtures.network.tours.first)
+        let blue = RoutePreferences(maxDifficulty: .easy, ability: .sporty, avoidedEdgeIDs: ["l107"]).applying(tour)
+        #expect(blue == RoutePreferences(maxDifficulty: .intermediate, ability: .sporty))
+        #expect(RoutePreferences(maxDifficulty: .expert).applying(tour).maxDifficulty == .expert)
+        let busTour = Tour(id: "b", name: "B", description: "", waypoints: [], prefs: Tour.Needs(useSkiBuses: true))
+        #expect(RoutePreferences().applying(busTour).useSkiBuses)
+
+        let route = try Fixtures.planner.plan(waypoints: tour.waypoints, preferences: RoutePreferences().applying(tour)).get()
+        #expect(route.steps.map(\.title) == ["Valley Gondola", "Panorama", "Upper Chair", "Valley Run"])
+    }
+
     @Test func samePlaceIsAnEmptyPath() {
         #expect(Fixtures.planner.shortestPath(from: 1, to: 1, preferences: RoutePreferences()) == [])
     }

@@ -37,6 +37,12 @@ struct NetworkTests {
         #expect(bus.note == "Free with the ski pass")
         #expect(bus.displayName == "Testberg shuttle")
         #expect(net.edges.filter { $0.kind == .bus }.count == 2)
+
+        let tour = try #require(net.tours.first)
+        #expect(net.tours.count == 1)
+        #expect(tour.id == "testberg-loop" && tour.name == "Testberg loop")
+        #expect(tour.waypoints == [.edge("l100"), .edge("l104"), .node(1)])
+        #expect(tour.prefs == Tour.Needs(maxDifficulty: .intermediate))
     }
 
     @Test func rejectsUnknownSchema() {

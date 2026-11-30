@@ -158,6 +158,12 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
         onShare={() => setOpen('share')}
         onOpenSaved={() => setOpen('saved')}
         onOpenAbout={() => setOpen('about')}
+        onLoadTour={(tour) => {
+          planner.loadTour(tour);
+          setSelected(null);
+          const coords = tour.waypoints.map((w) => ('edge' in w ? net.edge(w.edge)?.geometry[0] : net.nodes.get(w.node)));
+          focusOn(bboxOf(coords.filter((c): c is [number, number] => Boolean(c))));
+        }}
       />
       <main className="map-area">
         <SkiMap

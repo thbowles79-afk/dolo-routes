@@ -47,6 +47,11 @@ them step by step on the mountain. Private app shipped to the owner and friends 
   `useSkiBuses` is on (off by default; route links write the key only when true). Step text "Take … to …" is identical in
   Swift and TS and always ends with "check the timetable". Search, map taps and stop names ignore bus edges.
   Re-check the file against its sources every season.
+- **Ready-made tours & classic-route checks**: `tools/skidata/data/tours.json` (stops = lifts by OSM way id; `check` bounds
+  in minutes). `tours.py` resolves them into the dataset's optional `tours` key as route-link waypoints; both apps list them
+  when no route is planned and load one with `prefsForTour` / `RoutePreferences.applying` (raise limits, never lower).
+  `test_classic_route_still_works` plans every tour on the real data; the monthly refresh runs the tests before it commits,
+  so a broken classic route keeps the old data. Add a tour there when you fix a reported routing bug.
 - Test fixtures (`Packages/SkiCore/Tests/SkiCoreTests/Fixtures/`) are pipeline output: regenerate, don't hand-edit.
 
 ## Rules

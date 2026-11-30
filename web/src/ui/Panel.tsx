@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { formatDistance, formatDuration } from '../core/format';
 import type { SkiNetwork } from '../core/network';
-import type { DifficultyLimit, RouteStep, SkiAbility } from '../core/types';
+import type { DifficultyLimit, RouteStep, SkiAbility, Tour } from '../core/types';
 import { planningErrorMessage } from '../core/types';
 import { waypointTitle, type Planner } from '../state';
 import { Plate } from './Common';
@@ -40,6 +40,7 @@ interface Props {
   onShare: () => void;
   onOpenSaved: () => void;
   onOpenAbout: () => void;
+  onLoadTour: (tour: Tour) => void;
 }
 
 export function Panel(props: Props) {
@@ -227,6 +228,24 @@ export function Panel(props: Props) {
                 </li>
               ))}
             </ol>
+          </section>
+        )}
+
+        {waypoints.length === 0 && net.tours.length > 0 && (
+          <section className="section" aria-labelledby="tours-title">
+            <h2 className="section-title" id="tours-title">
+              Ready-made tours
+            </h2>
+            <ul className="tours">
+              {net.tours.map((t) => (
+                <li key={t.id}>
+                  <button type="button" className="tour" onClick={() => props.onLoadTour(t)}>
+                    <span className="tour-name">{t.name}</span>
+                    <span className="tour-description">{t.description}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

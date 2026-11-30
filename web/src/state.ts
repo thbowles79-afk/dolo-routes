@@ -3,7 +3,8 @@ import { bboxOf } from './core/geo';
 import { displayName, type SkiNetwork } from './core/network';
 import { plan, routeCoordinates, type PlanResult } from './core/planner';
 import { encodeRouteLink, type RouteLink } from './core/routeLink';
-import type { LonLat, RoutePreferences, Waypoint } from './core/types';
+import { prefsForTour } from './core/tours';
+import type { LonLat, RoutePreferences, Tour, Waypoint } from './core/types';
 import { DEFAULT_PREFERENCES } from './core/types';
 
 const PREFS_KEY = 'dolo.preferences.v1';
@@ -109,6 +110,13 @@ export function usePlanner(net: SkiNetwork, initial: RouteLink | null = null) {
       setPrefsState(l.p);
       setName(l.n ?? null);
       setSavedId(savedRouteId);
+    },
+    /** A ready-made tour as a new, editable route: its stops, its name, and the limits it needs. */
+    loadTour(tour: Tour) {
+      setWaypoints(tour.waypoints);
+      setPrefsState((p) => prefsForTour(p, tour));
+      setName(tour.name);
+      setSavedId(null);
     },
     clear() {
       setWaypoints([]);

@@ -30,6 +30,23 @@ struct RoutePanel: View {
             Text("Tap a lift or run to start. Add more stops and the app finds the lifts and runs in between.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            if let tours = model.network?.tours, !tours.isEmpty {
+                Menu {
+                    ForEach(tours) { tour in
+                        Button {
+                            model.loadTour(tour)
+                        } label: {
+                            Text(tour.name)
+                            Text(tour.description)
+                        }
+                    }
+                } label: {
+                    Label("Ready-made tours", systemImage: "map")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .padding(.top, 6)
+                .accessibilityIdentifier("toursMenu")
+            }
         }
     }
 

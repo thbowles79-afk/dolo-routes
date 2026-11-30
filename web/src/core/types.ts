@@ -69,6 +69,16 @@ export interface RoutePreferences {
   useSkiBuses?: boolean;
 }
 
+/** A ready-made tour from the dataset (tools/skidata/data/tours.json), loaded as an editable route. */
+export interface Tour {
+  id: string;
+  name: string;
+  description: string;
+  waypoints: Waypoint[];
+  /** The least the tour needs: loading it raises the skier's limits to these. */
+  prefs: { maxDifficulty?: DifficultyLimit; useSkiBuses?: boolean };
+}
+
 export const DEFAULT_PREFERENCES: RoutePreferences = {
   maxDifficulty: 'intermediate',
   ability: 'average',
