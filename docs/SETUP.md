@@ -34,15 +34,22 @@ Repo → Settings → Secrets and variables → Actions.
 |---|---|
 | `ASC_KEY_ID` | Key ID from Apple step 5 |
 | `ASC_ISSUER_ID` | Issuer ID from Apple step 5 |
-| `ASC_KEY_P8_BASE64` | The `.p8` file, base64-encoded (see below) |
+| `ASC_KEY_P8` | The text of the `.p8` file, including the `BEGIN`/`END` lines (line breaks may get lost; that's fine) |
 | `TEAM_ID` | Your Apple Team ID |
-| `MATCH_GIT_URL` | `https://github.com/<you>/ios-certificates.git` |
-| `MATCH_GIT_BASIC_AUTHORIZATION` | base64 of `<github-username>:<token from GitHub step 3>` |
+| `MATCH_GIT_TOKEN` | The token from GitHub step 3 |
 | `MATCH_PASSWORD` | A long random password (keep it in your password manager) |
+
+Optional: `MATCH_GIT_URL` if the certificates repo isn't `https://github.com/<you>/ios-certificates.git`.
+Instead of `ASC_KEY_P8` and `MATCH_GIT_TOKEN` you can set the older base64 forms `ASC_KEY_P8_BASE64` and
+`MATCH_GIT_BASIC_AUTHORIZATION` (see below).
 
 **Variables**: `BUNDLE_ID` = your bundle ID, e.g. `ch.yourname.doloroutes`.
 
-Base64 without a Mac. Do this on your own computer; never paste keys into websites.
+Copying the `.p8` text on an iPhone: Files → Downloads → long-press `AuthKey_….p8` → Rename → add `.txt` → open it →
+long-press the text → Select All → Copy, then paste it as the secret's value. Keep the original file somewhere private:
+Apple lets you download it only once.
+
+Base64 forms (optional). Do this on your own computer; never paste keys into websites.
 - Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("AuthKey_XXXX.p8"))`
 - Linux: `base64 -w0 AuthKey_XXXX.p8`
 - For the match authorization: PowerShell `[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("user:token"))`,
@@ -57,7 +64,8 @@ builds consistent.
    (`App/Resources/SkiData/dolomites.json`). Check the log: it prints the number of lifts and how many are reachable.
 2. Actions → **CI** should go green. Download a `screenshots-…` artifact to see the app.
 3. Actions → **TestFlight** → Run workflow with **bootstrap_signing ✓** (first time only). Later runs: leave it unticked,
-   or just push a tag like `v0.1.0`.
+   or just push a tag like `v0.1.0`. It builds on an Intel Mac by default, because GitHub's Apple-silicon Macs are
+   often all busy; pick "Apple silicon" in the run form to use one.
 
 ## 5. Web planner (GitHub Pages)
 

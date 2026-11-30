@@ -13,6 +13,11 @@ on:
         description: "What to test (shown to testers)"
         type: string
         default: ""
+      mac:
+        description: "Which GitHub Mac builds it (Intel is easier to get)"
+        type: choice
+        options: [Intel, Apple silicon]
+        default: Intel
   push:
     tags: ["v*"]
 
@@ -20,13 +25,16 @@ concurrency: testflight
 
 jobs:
   beta:
-    runs-on: macos-26
+    # Intel by default (also for tag pushes): GitHub's Apple-silicon Macs are often all busy.
+    runs-on: ${{ inputs.mac == 'Apple silicon' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
       MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+      MATCH_GIT_TOKEN: ${{ secrets.MATCH_GIT_TOKEN }}
       MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
       MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
       TEAM_ID: ${{ secrets.TEAM_ID }}

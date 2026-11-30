@@ -1,12 +1,32 @@
 # Builds the app and uploads it to TestFlight. Runs on GitHub's macOS runners, so no Mac needed.
 # Required environment (GitHub secrets / variables, see docs/SETUP.md):
-#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64  App Store Connect API key (Admin role)
+#   ASC_KEY_ID, ASC_ISSUER_ID                    App Store Connect API key (Admin role)...
+#   ASC_KEY_P8 or ASC_KEY_P8_BASE64              ...its .p8 file: pasted as text, or base64-encoded
 #   TEAM_ID, BUNDLE_ID                           Apple team and the app's bundle identifier
-#   MATCH_GIT_URL, MATCH_GIT_BASIC_AUTHORIZATION Private repo that stores encrypted signing files
+#   MATCH_GIT_TOKEN or MATCH_GIT_BASIC_AUTHORIZATION  Access to the private repo with the encrypted signing files:
+#                                                a GitHub token, or base64 of "user:token"
+#   MATCH_GIT_URL (optional)                     That repo; default https://github.com/<owner>/ios-certificates.git
 #   MATCH_PASSWORD                               Encryption password for that repo
 #   MATCH_READONLY=false                         Only on the very first run, to create certificates
 
 default_platform(:ios)
+
+# A .p8 key pasted into a GitHub secret from a phone may lose its line breaks: rebuild a clean PEM.
+def pem_from_text(text)
+  body = text.gsub(/-----(BEGIN|END) PRIVATE KEY-----/, "").gsub(/\s+/, "")
+  "-----BEGIN PRIVATE KEY-----\n#{body.scan(/.{1,64}/).join("\n")}\n-----END PRIVATE KEY-----\n"
+end
+
+def env(name)
+  value = ENV[name].to_s.strip
+  value.empty? ? nil : value
+end
+
+def match_git_authorization
+  return env("MATCH_GIT_BASIC_AUTHORIZATION") if env("MATCH_GIT_BASIC_AUTHORIZATION")
+  token = env("MATCH_GIT_TOKEN") or return nil
+  ["#{ENV.fetch('GITHUB_REPOSITORY_OWNER')}:#{token}"].pack("m0")  # base64 without line breaks
+end
 
 PROJECT = "DoloRoutes.xcodeproj"
 SCHEME = "DoloRoutes"
@@ -21,11 +41,12 @@ platform :ios do
     bundle_id = ENV.fetch("BUNDLE_ID")
     team_id = ENV.fetch("TEAM_ID")
 
+    pasted_key = env("ASC_KEY_P8")
     api_key = app_store_connect_api_key(
-      key_id: ENV.fetch("ASC_KEY_ID"),
-      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
-      key_content: ENV.fetch("ASC_KEY_P8_BASE64"),
-      is_key_content_base64: true,
+      key_id: ENV.fetch("ASC_KEY_ID").strip,
+      issuer_id: ENV.fetch("ASC_ISSUER_ID").strip,
+      key_content: pasted_key ? pem_from_text(pasted_key) : ENV.fetch("ASC_KEY_P8_BASE64"),
+      is_key_content_base64: pasted_key.nil?,
       in_house: false
     )
 
@@ -34,8 +55,8 @@ platform :ios do
       app_identifier: bundle_id,
       team_id: team_id,
       api_key: api_key,
-      git_url: ENV.fetch("MATCH_GIT_URL"),
-      git_basic_authorization: ENV["MATCH_GIT_BASIC_AUTHORIZATION"],
+      git_url: env("MATCH_GIT_URL") || "https://github.com/#{ENV.fetch('GITHUB_REPOSITORY_OWNER')}/ios-certificates.git",
+      git_basic_authorization: match_git_authorization,
       readonly: ENV.fetch("MATCH_READONLY", "true") != "false"
     )
     profile_name = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING][bundle_id]
