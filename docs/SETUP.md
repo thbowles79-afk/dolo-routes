@@ -55,7 +55,7 @@ builds consistent.
 
 1. Actions → **Refresh ski data** → Run workflow. This builds the Dolomites network from OpenStreetMap and commits it
    (`App/Resources/SkiData/dolomites.json`). Check the log: it prints the number of lifts and how many are reachable.
-2. Actions → **CI** should go green. Download the `screenshots` artifact to see the app.
+2. Actions → **CI** should go green. Download a `screenshots-…` artifact to see the app.
 3. Actions → **TestFlight** → Run workflow with **bootstrap_signing ✓** (first time only). Later runs: leave it unticked,
    or just push a tag like `v0.1.0`.
 
