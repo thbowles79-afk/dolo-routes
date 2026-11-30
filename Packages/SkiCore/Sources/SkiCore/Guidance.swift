@@ -3,6 +3,8 @@ import Foundation
 public struct GuidanceConfig: Sendable, Equatable {
     /// Within this distance of a step's end you have "arrived".
     public var arrivalRadiusM: Double = 35
+    /// Ski bus steps: the stop can be a short walk from the lift station the step ends at.
+    public var busArrivalRadiusM: Double = 150
     /// Within this distance of a later step's line you are considered on it.
     public var matchRadiusM: Double = 40
     /// Farther than this from every nearby step for a while → off route.
@@ -43,6 +45,7 @@ public struct GuidanceState: Equatable, Sendable {
 /// * advance when you reach the end of the current step (after having made progress on it), or
 /// * when you are clearly on a later step: close to it, beyond its first bit, and either near the
 ///   end of the current step or clearly farther from the current step than from the later one.
+/// * on a ski bus step the line between stops is schematic: no off-route warnings, wider arrival radius.
 public struct GuidanceEngine: Sendable {
     public let steps: [RouteStep]
     public let config: GuidanceConfig
@@ -124,7 +127,9 @@ public struct GuidanceEngine: Sendable {
         if !state.isFinished { state.progressInStep = projections[now]?.fraction ?? state.progressInStep }
         let nearest = projections.filter { $0.key >= now - 1 }.map { $0.value.distance }.min()
         state.distanceFromRoute = nearest
-        if let nearest, nearest > config.offRouteDistanceM + bonus {
+        // A bus follows the road, not the straight line between its stops: never "off route" on a bus.
+        let onBus = steps[now].kind == .bus && !state.isFinished
+        if let nearest, nearest > config.offRouteDistanceM + bonus, !onBus {
             offRouteFixes += 1
             if offRouteSince == nil { offRouteSince = timestamp }
             let duration = timestamp.timeIntervalSince(offRouteSince ?? timestamp)
@@ -172,7 +177,7 @@ public struct GuidanceEngine: Sendable {
     private func hasArrived(at index: Int, projection p: Geo.Projection, location: Coordinate, bonus: Double) -> Bool {
         let step = steps[index]
         guard let end = step.end else { return false }
-        let radius = config.arrivalRadiusM + bonus
+        let radius = (step.kind == .bus ? config.busArrivalRadiusM : config.arrivalRadiusM) + bonus
         let closeToEnd = Geo.distance(location, end) <= radius
         let madeProgress = p.fraction >= 0.5 || step.lengthM <= 2 * radius
         return closeToEnd && madeProgress

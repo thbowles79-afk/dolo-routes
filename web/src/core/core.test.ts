@@ -31,6 +31,14 @@ describe('dataset', () => {
     expect(net.edge('l100')).toMatchObject({ liftType: 'gondola', durationS: 360, area: 'Testberg', from: 1, to: 2 });
     expect(net.edge('r102:10-12')?.name).toBe('Black Wall');
     expect(net.regions.map((r) => r.name)).toEqual(['Testberg']);
+    expect(net.edge('bshuttle:valley-upper')).toMatchObject({
+      kind: 'bus', from: 1, to: 30, durationS: 360, intervalS: 1200,
+      name: 'Testberg shuttle', fromStop: 'Testberg valley', toStop: 'Upper Chair', note: 'Free with the ski pass',
+    });
+  });
+
+  it('keeps ski buses out of search', () => {
+    expect(net.search('shuttle')).toEqual([]);
   });
 
   it('rejects unknown schemas', () => {
@@ -105,6 +113,19 @@ describe('planner', () => {
     const r = mustPlan([{ edge: 'l100' }, { node: 1 }], { avoidedEdgeIDs: ['r101:10-12', 'r102:10-12'] });
     expect(r.edgeIDs).toContain('l100-down');
     expect(r.steps.map((s) => s.instruction)).toContain('Ride Valley Gondola down (gondola)');
+  });
+
+  it('uses ski buses only when they are turned on', () => {
+    const wps: Waypoint[] = [{ node: 1 }, { edge: 'l104' }];
+    expect(plan(net, wps, prefs({ avoidedEdgeIDs: ['l100'] })).ok).toBe(false);
+    const r = mustPlan(wps, { avoidedEdgeIDs: ['l100'], useSkiBuses: true });
+    expect(r.edgeIDs).toEqual(['bshuttle:valley-upper', 'l104']);
+    const bus = r.steps[0]!;
+    expect(bus.kind).toBe('bus');
+    expect(bus.title).toBe('Testberg shuttle');
+    expect(bus.instruction).toBe('Take Testberg shuttle to Upper Chair');
+    expect(bus.detail).toBe('From Testberg valley · 6 min ride · about every 20 min · Free with the ski pass · check the timetable');
+    expect(bus.seconds).toBe(360 + 600); // ride + half the interval
   });
 
   it('same place is an empty path', () => {
@@ -182,6 +203,14 @@ describe('route links', () => {
       avoidedEdgeIDs: ['l107', 'r102:10-12'],
     });
     expect(link.d).toBe('20260101T000000Z');
+  });
+
+  it('writes useSkiBuses only when on, byte-for-byte like Python and Swift', () => {
+    const withBuses = (fixture('route_link.json') as { withBuses: typeof shared }).withBuses;
+    expect(encodeRouteLink(withBuses.payload)).toBe(withBuses.encoded);
+    expect(decodeRouteLink(withBuses.encoded).p.useSkiBuses).toBe(true);
+    expect(decodeRouteLink(shared.encoded).p.useSkiBuses).toBeUndefined();
+    expect(encodeRouteLink({ ...shared.payload, p: { ...shared.payload.p, useSkiBuses: false } })).toBe(shared.encoded);
   });
 
   it('reads links from the URL hash and rejects garbage', () => {

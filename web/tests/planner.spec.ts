@@ -115,6 +115,41 @@ test('highlights a route step on the map', async ({ page }) => {
   await expect.poll(highlighted).toEqual([]);
 });
 
+test('uses ski buses only when turned on', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByText(/Demo data/)).toBeVisible();
+  await page.waitForFunction(() => {
+    const w = window as unknown as { __dolo?: { map: { getLayer(id: string): unknown } } };
+    return Boolean(w.__dolo?.map.getLayer('dolo-buses'));
+  });
+  const busLayer = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __dolo: { map: { getLayoutProperty(l: string, p: string): unknown } } };
+      return w.__dolo.map.getLayoutProperty('dolo-buses', 'visibility');
+    });
+
+  await pick(page, 'Upper Chair', 'Start here');
+  await pick(page, 'Valley Gondola', 'Add stop');
+  // Blue only: the only way down from the Upper Chair is the shuttle, which is off by default.
+  await page.getByRole('group', { name: 'Hardest runs' }).getByRole('button', { name: 'Blue' }).click();
+  await expect(page.getByRole('alert')).toContainText('No connection to stop 2');
+  expect(await busLayer()).toBe('none');
+
+  await page.getByLabel('Use ski buses').check();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const steps = page.getByRole('list', { name: 'Steps' });
+  await expect(steps.getByText('Take Testberg shuttle to Testberg valley')).toBeVisible();
+  await expect(steps.getByText(/about every 20 min · Free with the ski pass · check the timetable/)).toBeVisible();
+  await expect.poll(busLayer).toBe('visible');
+  // Ski buses travel in route links too.
+  await expect(page).toHaveURL(/#r=[\w-]+/);
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'Steps' }).getByText('Take Testberg shuttle to Testberg valley')).toBeVisible();
+  if (test.info().project.name === 'phone') await page.getByRole('button', { name: 'Show route details' }).click();
+  await steps.getByRole('button', { name: /Take Testberg shuttle/ }).click();
+  await shot(page, '7-bus');
+});
+
 test('keeps working offline after the first visit', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium');
   await page.goto('./');

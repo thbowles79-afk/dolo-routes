@@ -10,9 +10,12 @@
 - [x] Offline background maps per ski area within OpenFreeMap limits
 - [x] CI on macOS runners with screenshots, TestFlight via fastlane, monthly data refresh
 - [x] Web planner (PWA): plan, save offline, share links that open in the browser or the iPhone app
+- [x] Ski buses (off by default): hand-curated connections between ski areas with typical ride time and
+      interval, in all three routers (`tools/skidata/data/ski_buses.json`)
 
 ## Next, roughly by value
-1. **Ski buses**: some links need a bus (e.g. Canazei ↔ Campitello for Col Rodella); add them as a step type
+1. **More ski buses**: Alta Badia ↔ Plan de Corones (Sompunt–Piculin), Val Gardena village buses, Cortina S37;
+   or full timetables (GTFS) with departure times if the curated typical times aren't enough
 1. **Universal links**: host `apple-app-site-association` with the web planner so web links open the iPhone app
    directly (needs the Associated Domains capability)
 1. **Field feedback fixes** from the first day on snow (snapping radii, unnamed connectors, timings)

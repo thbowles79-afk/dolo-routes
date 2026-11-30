@@ -1,5 +1,5 @@
 {
- "schema": 1,
+ "schema": 2,
  "dataVersion": "20260101T000000Z",
  "generatedAt": "2026-01-01T00:00:00Z",
  "attribution": "Piste and lift data © OpenStreetMap contributors, available under the ODbL 1.0",
@@ -582,6 +582,52 @@
      46.5021
     ]
    ]
+  },
+  {
+   "id": "bshuttle:valley-upper",
+   "kind": "bus",
+   "from": 1,
+   "to": 30,
+   "lengthM": 1380.0,
+   "geometry": [
+    [
+     11.8,
+     46.5
+    ],
+    [
+     11.813,
+     46.5086
+    ]
+   ],
+   "name": "Testberg shuttle",
+   "durationS": 360.0,
+   "intervalS": 1200.0,
+   "note": "Free with the ski pass",
+   "fromStop": "Testberg valley",
+   "toStop": "Upper Chair"
+  },
+  {
+   "id": "bshuttle:upper-valley",
+   "kind": "bus",
+   "from": 30,
+   "to": 1,
+   "lengthM": 1380.0,
+   "geometry": [
+    [
+     11.813,
+     46.5086
+    ],
+    [
+     11.8,
+     46.5
+    ]
+   ],
+   "name": "Testberg shuttle",
+   "durationS": 300.0,
+   "intervalS": 1200.0,
+   "note": "Free with the ski pass",
+   "fromStop": "Upper Chair",
+   "toStop": "Testberg valley"
   }
  ],
  "regions": [
@@ -609,6 +655,7 @@
   "runKm": 6.5,
   "liftsInLoops": 3,
   "liftsInLoopsShare": 1.0,
-  "largestComponentNodes": 12
+  "largestComponentNodes": 12,
+  "busEdges": 2
  }
 }

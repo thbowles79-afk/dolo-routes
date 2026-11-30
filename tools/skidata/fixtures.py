@@ -16,6 +16,8 @@ Layout (not to scale):
                        R1 Easy Home   / | \\  R2 Black Wall (black, via relation name)
                        (blue, detour)/  |L1
                                     12  1 (valley) -- D1 Kids T-bar 70->71, R6 Kids slope
+
+Ski bus "Testberg shuttle": valley (1, Valley Gondola) <-> Upper Chair bottom (30), every 20 min.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from skidata import osm  # noqa: E402
+from skidata import buses, osm  # noqa: E402
 from skidata.export import to_dataset, write_json  # noqa: E402
 from skidata.graph import build_network, quality_report  # noqa: E402
 from skidata.regions import build_regions  # noqa: E402
@@ -118,6 +120,26 @@ def overpass_fixture() -> dict:
     return {"version": 0.6, "generator": "fixture", "elements": elements}
 
 
+# Ski buses for Testberg, in the same format as data/ski_buses.json.
+TESTBERG_BUSES = {
+    "stops": {
+        "valley": {"name": "Testberg valley", "liftBottom": 100},
+        "upper": {"name": "Upper Chair", "liftBottom": 104},
+    },
+    "lines": [
+        {
+            "id": "shuttle",
+            "name": "Testberg shuttle",
+            "note": "Free with the ski pass",
+            "intervalMin": 20,
+            "directions": [
+                {"stops": ["valley", "upper"], "minutes": [0, 6]},
+                {"stops": ["upper", "valley"], "minutes": [0, 5]},
+            ],
+        }
+    ],
+}
+
 GOLDEN_CASES = [
     {"name": "black allowed takes the direct black run",
      "waypoints": [{"edge": "l100"}, {"node": 1}], "prefs": {"maxDifficulty": "advanced"}},
@@ -133,6 +155,15 @@ GOLDEN_CASES = [
      "waypoints": [{"node": 1}, {"node": 71}], "prefs": {"maxDifficulty": "easy", "avoidDragLifts": True}},
     {"name": "red not allowed means no way from the upper chair to the valley",
      "waypoints": [{"edge": "l104"}, {"node": 1}], "prefs": {"maxDifficulty": "easy"}},
+    {"name": "buses on but the gondola is faster",
+     "waypoints": [{"node": 1}, {"edge": "l104"}], "prefs": {"maxDifficulty": "intermediate", "useSkiBuses": True}},
+    {"name": "gondola avoided: the shuttle takes you to the upper chair",
+     "waypoints": [{"node": 1}, {"edge": "l104"}],
+     "prefs": {"maxDifficulty": "intermediate", "useSkiBuses": True, "avoidedEdgeIDs": ["l100"]}},
+    {"name": "gondola avoided and buses off: no way up",
+     "waypoints": [{"node": 1}, {"edge": "l104"}], "prefs": {"maxDifficulty": "intermediate", "avoidedEdgeIDs": ["l100"]}},
+    {"name": "blue only: the shuttle brings you down from the upper chair",
+     "waypoints": [{"edge": "l104"}, {"node": 1}], "prefs": {"maxDifficulty": "easy", "useSkiBuses": True}},
 ]
 
 
@@ -140,7 +171,9 @@ def build() -> tuple[dict, dict, list[dict]]:
     raw = overpass_fixture()
     net = build_network(osm.parse_overpass(raw))
     regions = build_regions(net, min_lifts=1)
-    dataset = to_dataset(net, regions, BBOX, quality_report(net), generated_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+    stats = quality_report(net)
+    stats["busEdges"] = buses.add_ski_buses(net, TESTBERG_BUSES)
+    dataset = to_dataset(net, regions, BBOX, stats, generated_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
     golden = []
     for case in GOLDEN_CASES:
         prefs = Preferences.from_json(case["prefs"])
@@ -166,18 +199,29 @@ ROUTE_LINK_PAYLOAD = {
     },
     "d": "20260101T000000Z",
 }
+# Same route with ski buses on. "useSkiBuses" is only written when true, so links without buses
+# stay exactly as they were before buses existed.
+ROUTE_LINK_PAYLOAD_BUSES = {
+    **ROUTE_LINK_PAYLOAD,
+    "p": {**ROUTE_LINK_PAYLOAD["p"], "useSkiBuses": True},
+}
 
 
 def encode_route_link(payload: dict) -> str:
     """Canonical route-link encoding shared by the web planner (TS) and the iPhone app (Swift)."""
     canonical = dict(payload)
-    canonical["p"] = {**payload["p"], "avoidedEdgeIDs": sorted(payload["p"]["avoidedEdgeIDs"])}
+    prefs = {k: v for k, v in payload["p"].items() if not (k == "useSkiBuses" and not v)}
+    canonical["p"] = {**prefs, "avoidedEdgeIDs": sorted(payload["p"]["avoidedEdgeIDs"])}
     text = json.dumps(canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return base64.urlsafe_b64encode(text.encode("utf-8")).decode("ascii").rstrip("=")
 
 
 def route_link_fixture() -> dict:
-    return {"payload": ROUTE_LINK_PAYLOAD, "encoded": encode_route_link(ROUTE_LINK_PAYLOAD)}
+    return {
+        "payload": ROUTE_LINK_PAYLOAD,
+        "encoded": encode_route_link(ROUTE_LINK_PAYLOAD),
+        "withBuses": {"payload": ROUTE_LINK_PAYLOAD_BUSES, "encoded": encode_route_link(ROUTE_LINK_PAYLOAD_BUSES)},
+    }
 
 
 def main() -> int:

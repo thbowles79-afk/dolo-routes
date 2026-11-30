@@ -29,8 +29,8 @@ them step by step on the mountain. Private app shipped to the owner and friends 
 
 ## Contracts: keep these in sync
 
-- **Dataset schema**: `tools/skidata/skidata/export.py` ↔ `SkiCore/SkiNetwork.swift` (`DatasetDTO`).
-  Breaking change → bump `schema` on both sides.
+- **Dataset schema** (now 2): `tools/skidata/skidata/export.py` ↔ `SkiCore/SkiNetwork.swift` (`DatasetDTO`) ↔
+  `web/src/core/network.ts`. Breaking change → bump `schema` on all sides.
 - **Cost model**: `routing.py` ↔ `CostModel.swift`. After changing either, run `make fixtures` and commit the
   regenerated files; `PlannerTests.matchesPythonReferenceRoutes` fails if the two routers disagree.
 - **Web core**: `web/src/core/` mirrors SkiCore (cost model, planner, step text, formatting). `core.test.ts` runs the same
@@ -39,6 +39,12 @@ them step by step on the mountain. Private app shipped to the owner and friends 
   sorted keys, base64url without padding; all three test suites assert byte-for-byte equality. Bump `v` for changes.
 - **Two-way lifts**: gondolas and cable cars also get a `descent` edge (`l<id>-down`, +300 s penalty) in all three routers;
   map layers and search hide descent edges.
+- **Ski buses**: hand-curated in `tools/skidata/data/ski_buses.json` (stops = lift valley stations by OSM way id;
+  typical ride minutes + interval; sources). `buses.py` adds a `bus` edge per stop pair (`b<line>:<from>-<to>`) after
+  regions and stats, so buses never change offline areas or loop stats. Cost = ride + interval/2, only when
+  `useSkiBuses` is on (off by default; route links write the key only when true). Step text "Take … to …" is identical in
+  Swift and TS and always ends with "check the timetable". Search, map taps and stop names ignore bus edges.
+  Re-check the file against its sources every season.
 - Test fixtures (`Packages/SkiCore/Tests/SkiCoreTests/Fixtures/`) are pipeline output: regenerate, don't hand-edit.
 
 ## Rules

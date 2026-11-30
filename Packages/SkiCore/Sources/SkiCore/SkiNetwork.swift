@@ -1,7 +1,7 @@
 import Foundation
 
 public enum EdgeKind: String, Codable, Sendable {
-    case lift, run, link
+    case lift, run, link, bus
 }
 
 /// OSM `piste:difficulty`. Colors follow the Italian/European convention.
@@ -70,8 +70,8 @@ public enum LiftType: String, Codable, Sendable, CaseIterable {
     }
 }
 
-/// A directed piece of the ski network: a lift (bottom → top), a run segment (downhill), or a
-/// short walking/skating link that glues features together.
+/// A directed piece of the ski network: a lift (bottom → top), a run segment (downhill), a short
+/// walking/skating link that glues features together, or a ski bus ride between two lift stations.
 public struct SkiEdge: Identifiable, Sendable {
     public let id: String
     public let kind: EdgeKind
@@ -87,12 +87,18 @@ public struct SkiEdge: Identifiable, Sendable {
     public let osmId: Int64?
     /// A two-way lift (gondola, cable car) ridden from top to bottom.
     public let isDescent: Bool
+    /// Ski buses only: seconds between buses, a ticket note, and the stop names.
+    public let intervalS: Double?
+    public let note: String?
+    public let fromStop: String?
+    public let toStop: String?
     public let geometry: [Coordinate]
 
     public init(
         id: String, kind: EdgeKind, from: Int64, to: Int64, name: String? = nil, ref: String? = nil,
         difficulty: Difficulty? = nil, liftType: LiftType? = nil, lengthM: Double, durationS: Double? = nil,
-        area: String? = nil, osmId: Int64? = nil, isDescent: Bool = false, geometry: [Coordinate]
+        area: String? = nil, osmId: Int64? = nil, isDescent: Bool = false, intervalS: Double? = nil,
+        note: String? = nil, fromStop: String? = nil, toStop: String? = nil, geometry: [Coordinate]
     ) {
         self.id = id
         self.kind = kind
@@ -107,6 +113,10 @@ public struct SkiEdge: Identifiable, Sendable {
         self.area = area
         self.osmId = osmId
         self.isDescent = isDescent
+        self.intervalS = intervalS
+        self.note = note
+        self.fromStop = fromStop
+        self.toStop = toStop
         self.geometry = geometry
     }
 
@@ -124,6 +134,9 @@ public struct SkiEdge: Identifiable, Sendable {
             return "Unmarked run"
         case .link:
             return "Connection"
+        case .bus:
+            if let name, !name.isEmpty { return name }
+            return "Ski bus"
         }
     }
 
@@ -162,7 +175,7 @@ public enum SkiDataError: Error, Equatable, LocalizedError {
 
 /// The routable network of lifts and runs, loaded from the bundled dataset.
 public final class SkiNetwork: Sendable {
-    public static let supportedSchema = 1
+    public static let supportedSchema = 2
 
     public let dataVersion: String
     public let generatedAt: String
@@ -265,6 +278,10 @@ public final class SkiNetwork: Sendable {
                 area: e.area,
                 osmId: e.osmId,
                 isDescent: e.descent ?? false,
+                intervalS: e.intervalS,
+                note: e.note,
+                fromStop: e.fromStop,
+                toStop: e.toStop,
                 geometry: e.geometry.map { Coordinate(latitude: $0[1], longitude: $0[0]) }
             ))
         }
@@ -309,7 +326,7 @@ extension SkiNetwork {
         }
         var groups: [String: Group] = [:]
         var order: [String] = []
-        for e in edges where e.kind != .link && !e.isDescent && e.isNamed {
+        for e in edges where e.kind != .link && e.kind != .bus && !e.isDescent && e.isNamed {
             let title = e.displayName
             let haystacks = [title, e.ref ?? "", e.area ?? ""]
             var score = Int.max
@@ -341,7 +358,7 @@ extension SkiNetwork {
             switch primary.kind {
             case .lift: parts.append(primary.liftType?.displayName ?? "Lift")
             case .run: parts.append(difficulty.map { $0.colorName.capitalized } ?? "Run")
-            case .link: break
+            case .link, .bus: break
             }
             parts.append(RouteFormatting.distance(total))
             if let area = primary.area { parts.append(area) }
@@ -359,7 +376,7 @@ extension SkiNetwork {
     }
 }
 
-// MARK: - Wire format (schema 1, written by tools/skidata/skidata/export.py)
+// MARK: - Wire format (schema 2, written by tools/skidata/skidata/export.py)
 
 private struct DatasetDTO: Decodable {
     let schema: Int
@@ -392,5 +409,9 @@ private struct EdgeDTO: Decodable {
     let area: String?
     let osmId: Int64?
     let descent: Bool?
+    let intervalS: Double?
+    let note: String?
+    let fromStop: String?
+    let toStop: String?
     let geometry: [[Double]]
 }

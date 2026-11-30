@@ -3,7 +3,7 @@ import Foundation
 /// One line of the followable route list: "Ride Ciampinoi", "Ski Saslong (black)", "Walk 120 m".
 public struct RouteStep: Codable, Hashable, Sendable, Identifiable {
     public enum Kind: String, Codable, Sendable {
-        case lift, run, transfer
+        case lift, run, transfer, bus
     }
 
     public let id: Int
@@ -72,6 +72,7 @@ public enum RouteStepBuilder {
             switch kind {
             case .lift: edges.first(where: { $0.kind == .lift })
             case .run: edges.first(where: { $0.kind == .run })
+            case .bus: edges.first(where: { $0.kind == .bus })
             case .transfer: edges.first
             }
         }
@@ -99,9 +100,10 @@ public enum RouteStepBuilder {
             case .lift: .lift
             case .run: .run
             case .link: .transfer
+            case .bus: .bus
             }
             let key: String? = kind == .run ? runKey(edge) : (kind == .transfer ? "walk" : nil)
-            if kind != .lift, let lastIndex = drafts.indices.last,
+            if kind != .lift, kind != .bus, let lastIndex = drafts.indices.last,
                drafts[lastIndex].kind == kind, drafts[lastIndex].key == key {
                 for (e, s) in carried { drafts[lastIndex].add(e, seconds: s) }
                 drafts[lastIndex].add(edge, seconds: secs)
@@ -132,7 +134,7 @@ public enum RouteStepBuilder {
 
     private static func baseTitle(_ d: Draft) -> String {
         switch d.kind {
-        case .lift, .run: d.mainEdge?.displayName ?? "Step"
+        case .lift, .run, .bus: d.mainEdge?.displayName ?? "Step"
         case .transfer: "Walk"
         }
     }
@@ -162,6 +164,22 @@ public enum RouteStepBuilder {
                 instruction: instruction,
                 detail: "\(color) · \(RouteFormatting.distance(d.lengthM)) · \(RouteFormatting.duration(d.seconds))",
                 difficulty: difficulty, area: main?.area,
+                edgeIDs: d.edges.map(\.id), lengthM: d.lengthM, seconds: d.seconds, geometry: d.geometry
+            )
+        case .bus:
+            // Typical times from the curated timetable: always tell people to check it.
+            var parts: [String] = []
+            if let from = main?.fromStop, !from.isEmpty { parts.append("From \(from)") }
+            parts.append("\(RouteFormatting.duration(main?.durationS ?? 0)) ride")
+            if let interval = main?.intervalS, interval > 0 { parts.append("about every \(RouteFormatting.duration(interval))") }
+            if let note = main?.note, !note.isEmpty { parts.append(note) }
+            parts.append("check the timetable")
+            var instruction = "Take \(title)"
+            if let to = main?.toStop, !to.isEmpty { instruction += " to \(to)" }
+            return RouteStep(
+                id: index, kind: .bus, title: title,
+                instruction: instruction,
+                detail: parts.joined(separator: " · "),
                 edgeIDs: d.edges.map(\.id), lengthM: d.lengthM, seconds: d.seconds, geometry: d.geometry
             )
         case .transfer:

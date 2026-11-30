@@ -12,6 +12,8 @@ struct MapOverlay: Equatable {
     var waypointCoordinates: [Coordinate] = []
     var selectedEdgeID: String? = nil
     var avoidedEdgeIDs: Set<String> = []
+    /// Draw the ski bus lines (only while "Use ski buses" is on).
+    var showBuses = false
     var followUser = false
     var focus: FocusRequest? = nil
 }
@@ -71,6 +73,7 @@ struct SkiMapView: UIViewRepresentable {
             static let selected = "dolo-selected"
             static let avoided = "dolo-avoided"
             static let labels = "dolo-labels"
+            static let buses = "dolo-buses"
             static func runs(_ difficulty: String) -> String { "dolo-runs-\(difficulty)" }
         }
 
@@ -136,6 +139,12 @@ struct SkiMapView: UIViewRepresentable {
                 lifts.predicate = NSPredicate(format: "kind == 'lift'")
                 style.addLayer(lifts)
 
+                let buses = line(ID.buses, source, color: PisteColors.bus, width: 2.5)
+                buses.predicate = NSPredicate(format: "kind == 'bus'")
+                buses.lineDashPattern = NSExpression(forConstantValue: [1.6, 1.6])
+                buses.isVisible = false
+                style.addLayer(buses)
+
                 let avoided = line(ID.avoided, source, color: UIColor.systemRed, width: 2)
                 avoided.lineDashPattern = NSExpression(forConstantValue: [1, 1.2])
                 avoided.lineOpacity = NSExpression(forConstantValue: 0.9)
@@ -159,7 +168,7 @@ struct SkiMapView: UIViewRepresentable {
 
             if parent.network != nil {
                 let labels = MLNSymbolStyleLayer(identifier: ID.labels, source: style.source(withIdentifier: ID.network)!)
-                labels.predicate = NSPredicate(format: "label != ''")
+                labels.predicate = NSPredicate(format: "label != '' AND kind != 'bus'")
                 labels.text = NSExpression(forKeyPath: "label")
                 labels.symbolPlacement = NSExpression(forConstantValue: "line")
                 labels.textFontNames = NSExpression(forConstantValue: MapConfiguration.labelFont)
@@ -233,6 +242,9 @@ struct SkiMapView: UIViewRepresentable {
             if old?.selectedEdgeID != overlay.selectedEdgeID {
                 (style.layer(withIdentifier: ID.selected) as? MLNLineStyleLayer)?.predicate =
                     NSPredicate(format: "id == %@", overlay.selectedEdgeID ?? "__none__")
+            }
+            if old?.showBuses != overlay.showBuses {
+                style.layer(withIdentifier: ID.buses)?.isVisible = overlay.showBuses
             }
             if old?.avoidedEdgeIDs != overlay.avoidedEdgeIDs {
                 let ids = overlay.avoidedEdgeIDs.isEmpty ? ["__none__"] : Array(overlay.avoidedEdgeIDs)

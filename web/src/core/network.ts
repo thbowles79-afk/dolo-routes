@@ -3,7 +3,7 @@ import { formatDistance } from './format';
 import type { Difficulty, EdgeKind, LiftType, LonLat, OfflineRegion, SkiEdge } from './types';
 import { DIFFICULTIES, LIFT_TYPES } from './types';
 
-export const SUPPORTED_SCHEMA = 1;
+export const SUPPORTED_SCHEMA = 2;
 
 export class SkiDataError extends Error {}
 
@@ -72,6 +72,8 @@ export function displayName(e: SkiEdge): string {
       return 'Unmarked run';
     case 'link':
       return 'Connection';
+    case 'bus':
+      return e.name || 'Ski bus';
   }
 }
 
@@ -97,7 +99,7 @@ function fold(s: string): string {
   return s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 }
 
-/** The routable lift & run network, decoded from the bundled dataset (schema 1). */
+/** The routable lift & run network, decoded from the bundled dataset (schema 2). */
 export class SkiNetwork {
   readonly nodes: Map<number, LonLat>;
   readonly edges: SkiEdge[];
@@ -145,7 +147,7 @@ export class SkiNetwork {
     for (const e of d.edges as Record<string, unknown>[]) {
       const kind = e.kind as EdgeKind;
       const geometry = e.geometry as LonLat[];
-      if (!['lift', 'run', 'link'].includes(kind) || !Array.isArray(geometry) || geometry.length < 2) {
+      if (!['lift', 'run', 'link', 'bus'].includes(kind) || !Array.isArray(geometry) || geometry.length < 2) {
         throw new SkiDataError(`The ski data contains an invalid entry (${String(e.id)}).`);
       }
       const difficulty = (DIFFICULTIES as readonly string[]).includes(e.difficulty as string)
@@ -170,6 +172,10 @@ export class SkiNetwork {
       if (typeof e.area === 'string') edge.area = e.area;
       if (typeof e.osmId === 'number') edge.osmId = e.osmId;
       if (e.descent === true) edge.descent = true;
+      if (typeof e.intervalS === 'number') edge.intervalS = e.intervalS;
+      if (typeof e.note === 'string') edge.note = e.note;
+      if (typeof e.fromStop === 'string') edge.fromStop = e.fromStop;
+      if (typeof e.toStop === 'string') edge.toStop = e.toStop;
       edges.push(edge);
     }
     return new SkiNetwork({
@@ -212,7 +218,7 @@ export class SkiNetwork {
     if (!q) return [];
     const groups = new Map<string, { edges: SkiEdge[]; score: number }>();
     for (const e of this.edges) {
-      if (e.kind === 'link' || e.descent || !isNamed(e)) continue;
+      if (e.kind === 'link' || e.kind === 'bus' || e.descent || !isNamed(e)) continue;
       const title = displayName(e);
       const hay = [title, e.ref ?? '', e.area ?? ''];
       let score = Infinity;

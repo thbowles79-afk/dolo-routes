@@ -1,4 +1,4 @@
-"""Serialize the network into the app's bundled dataset format (schema 1).
+"""Serialize the network into the app's bundled dataset format (schema 2: adds "bus" edges).
 
 The Swift decoder lives in Packages/SkiCore/Sources/SkiCore/SkiDataset.swift. Keep them in sync.
 """
@@ -13,7 +13,7 @@ from .geo import BBox
 from .graph import Network
 from .regions import Region
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 ATTRIBUTION = "Piste and lift data © OpenStreetMap contributors, available under the ODbL 1.0"
 
 
@@ -42,6 +42,10 @@ def to_dataset(net: Network, regions: list[Region], bbox: BBox, stats: dict, gen
             ("osmId", e.osm_id),
             ("area", e.area),
             ("descent", True if e.descent else None),
+            ("intervalS", e.interval_s),
+            ("note", e.note),
+            ("fromStop", e.from_stop),
+            ("toStop", e.to_stop),
         ):
             if val is not None:
                 d[key] = val

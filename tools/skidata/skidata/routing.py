@@ -66,6 +66,7 @@ class Preferences:
     avoid_drag_lifts: bool = False
     allow_freeride: bool = False
     avoided_edge_ids: set[str] = field(default_factory=set)
+    use_ski_buses: bool = False
 
     @staticmethod
     def from_json(d: dict) -> "Preferences":
@@ -75,7 +76,13 @@ class Preferences:
             avoid_drag_lifts=d.get("avoidDragLifts", False),
             allow_freeride=d.get("allowFreeride", False),
             avoided_edge_ids=set(d.get("avoidedEdgeIDs", [])),
+            use_ski_buses=d.get("useSkiBuses", False),
         )
+
+
+def lenient(ability: str) -> Preferences:
+    """No restrictions: used to time explicitly chosen edges and whole routes."""
+    return Preferences(max_difficulty="expert", ability=ability, allow_freeride=True, use_ski_buses=True)
 
 
 def edge_cost_s(e: Edge, p: Preferences) -> float | None:
@@ -96,6 +103,11 @@ def edge_cost_s(e: Edge, p: Preferences) -> float | None:
             return None
         speed = RUN_SPEED_MPS.get(e.difficulty or "", UNKNOWN_RUN_SPEED_MPS) * ABILITY_FACTOR[p.ability]
         return e.length_m / speed
+    if e.kind == "bus":
+        if not p.use_ski_buses:
+            return None
+        # Ride time plus the expected wait: half the time between buses.
+        return (e.duration_s or 0.0) + (e.interval_s or 0.0) / 2
     return e.length_m / WALK_SPEED_MPS + LINK_PENALTY_S
 
 
@@ -144,8 +156,7 @@ def plan(net: Network, waypoints: list[dict], p: Preferences) -> list[int] | Non
     for wp in waypoints:
         if "edge" in wp:
             ei = by_id.get(wp["edge"])
-            if ei is None or edge_cost_s(net.edges[ei], Preferences(
-                max_difficulty="expert", ability=p.ability, allow_freeride=True)) is None:
+            if ei is None or edge_cost_s(net.edges[ei], lenient(p.ability)) is None:
                 return None
             e = net.edges[ei]
             if current is not None:
@@ -168,8 +179,8 @@ def plan(net: Network, waypoints: list[dict], p: Preferences) -> list[int] | Non
 
 def route_seconds(net: Network, route: list[int], p: Preferences) -> float:
     total = 0.0
-    lenient = Preferences(max_difficulty="expert", ability=p.ability, allow_freeride=True)
+    timing = lenient(p.ability)
     for ei in route:
-        c = edge_cost_s(net.edges[ei], lenient)
+        c = edge_cost_s(net.edges[ei], timing)
         total += c or 0.0
     return total

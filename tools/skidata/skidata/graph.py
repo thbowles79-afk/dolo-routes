@@ -35,7 +35,7 @@ class SnapConfig:
 @dataclass
 class Edge:
     id: str
-    kind: str  # "lift" | "run" | "link"
+    kind: str  # "lift" | "run" | "link" | "bus"
     frm: int
     to: int
     coords: list[LonLat]
@@ -48,6 +48,11 @@ class Edge:
     osm_id: int | None = None
     area: str | None = None
     descent: bool = False  # a two-way lift ridden top -> bottom
+    # Ski buses only (see buses.py): how often it runs, a ticket note, and the stop names.
+    interval_s: float | None = None
+    note: str | None = None
+    from_stop: str | None = None
+    to_stop: str | None = None
 
 
 @dataclass

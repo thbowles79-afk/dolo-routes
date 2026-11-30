@@ -1,0 +1,69 @@
+{
+  "about": "Hand-curated ski buses that connect ski areas you can't ski or ride a lift between. Stops sit at lift valley stations (OSM way id of the lift). Times are typical: 'minutes' is the ride time from the first stop of each direction, 'intervalMin' how often the bus runs. Check every season against the sources and update 'checked'. The app tells skiers to check the timetable; never present these as live times.",
+  "stops": {
+    "alba": { "name": "Alba (Ciampac lifts)", "liftBottom": 49357314 },
+    "canazei": { "name": "Canazei (Belvedere lifts)", "liftBottom": 4702282 },
+    "campitello": { "name": "Campitello (Col Rodella lift)", "liftBottom": 1464345944 },
+    "pera": { "name": "Pera (Catinaccio lifts)", "liftBottom": 30792482 },
+    "pozza": { "name": "Pozza (Buffaure lift)", "liftBottom": 4702278 },
+    "vigo": { "name": "Vigo (Catinaccio lift)", "liftBottom": 30791793 },
+    "faloria": { "name": "Cortina (Faloria cable car)", "liftBottom": 352383907 },
+    "tofana": { "name": "Cortina (Tofana cable car)", "liftBottom": 26780550 },
+    "armentarola": { "name": "Armentarola", "liftBottom": 48857426 },
+    "falzarego": { "name": "Passo Falzarego (Lagazuoi cable car)", "liftBottom": 32126810 }
+  },
+  "lines": [
+    {
+      "id": "fassa1",
+      "name": "Val di Fassa ski bus 1",
+      "note": "Paid ticket (not in the ski pass)",
+      "intervalMin": 30,
+      "why": "Joins the Catinaccio area (Pera, Vigo) to the rest of Val di Fassa; Pozza is served on the way back only.",
+      "season": "20 Dec 2025 – 15 Mar 2026 (main season timetable)",
+      "checked": "2026-11-30",
+      "sources": [
+        "https://www.fassa.com/02-file-documenti-APT/PIANIFICA/COME%20MUOVERSI/Skibus/Orari-skibus-Val-di-Fassa-inverno-2025-2026.pdf",
+        "https://fassa.com/en/ski-bus-service"
+      ],
+      "directions": [
+        { "stops": ["alba", "canazei", "campitello", "pera", "vigo"], "minutes": [0, 6, 14, 27, 36] },
+        { "stops": ["vigo", "pozza", "pera", "campitello", "canazei", "alba"], "minutes": [0, 11, 19, 32, 42, 47] }
+      ]
+    },
+    {
+      "id": "s34",
+      "name": "Cortina ski bus S34",
+      "note": "Free with the ski pass",
+      "intervalMin": 15,
+      "why": "Joins Faloria–Cristallo to Tofana (Freccia nel Cielo). Circular: Piazza Roma, Faloria, Freccia nel Cielo, Piazza Roma.",
+      "season": "Winter 2025/26 outside the Olympic period; 2026/27 timetable not yet published when checked",
+      "checked": "2026-11-30",
+      "sources": [
+        "https://dolomitibus.it/it/skibus-2026",
+        "https://cortina.dolomiti.org/wp-content/uploads/2025/02/FlyerInterno.pdf"
+      ],
+      "directions": [
+        { "stops": ["faloria", "tofana"], "minutes": [0, 5] },
+        { "stops": ["tofana", "faloria"], "minutes": [0, 10] }
+      ]
+    },
+    {
+      "id": "armentarola",
+      "name": "Armentarola – Falzarego shuttle",
+      "note": "Paid shuttle (not in the ski pass)",
+      "intervalMin": 15,
+      "why": "The way back up to Lagazuoi after the Armentarola run (Lagazuoi ski tour). Taxi buses, about 20 min; listed by Dolomiti Superski as a skibus.",
+      "season": "Christmas to Easter, about 8:30–17:00",
+      "checked": "2026-11-30",
+      "sources": [
+        "https://www.altabadia.org/en/poi/what-to-do-in-alta-badia/detail/poi/lagazuoi-skitour",
+        "https://altabadia.org/en/winter-holidays/italian-alps/lagazuoi-circuit.html",
+        "https://www.dolomitisuperski.com/en/widgets/cortina-d-ampezzo/lifts"
+      ],
+      "directions": [
+        { "stops": ["armentarola", "falzarego"], "minutes": [0, 20] }
+      ],
+      "via": { "armentarola>falzarego": [[11.9903, 46.5303]] }
+    }
+  ]
+}

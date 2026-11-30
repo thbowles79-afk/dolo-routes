@@ -167,6 +167,7 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
           stops={planner.stopCoords}
           selectedEdgeId={selected}
           avoidedEdgeIds={avoided}
+          showBuses={planner.prefs.useSkiBuses === true}
           focus={focus}
           padding={padding}
           onSelectEdge={(id) => {
