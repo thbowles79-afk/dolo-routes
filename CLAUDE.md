@@ -9,7 +9,7 @@ them step by step on the mountain. Private app shipped to the owner and friends 
 |---|---|---|
 | `tools/skidata/` | Python 3 (stdlib only) pipeline: OpenStreetMap via Overpass → routable network JSON (`App/Resources/SkiData/dolomites.json`). Also the **reference router** (`skidata/routing.py`). | `make test-data` (any OS) |
 | `Packages/SkiCore/` | Pure Swift 6 package: model + decoding, `CostModel`, `RoutePlanner` (Dijkstra), `RouteStepBuilder`, `GuidanceEngine`, `RouteFileStore`. No UIKit / MapLibre / CoreLocation. | `swift test --package-path Packages/SkiCore` (macOS CI) |
-| `App/` | SwiftUI app, iOS 18+, Swift 6, **MainActor default isolation**. MapLibre map lives in `App/Sources/Map/SkiMapView.swift`. | CI job `app` (build + UI test + screenshots) |
+| `App/` | SwiftUI app, iOS 18+, Swift 6, **MainActor default isolation**. MapLibre map lives in `App/Sources/Map/SkiMapView.swift`. | CI job `app` on two Macs (Apple silicon + Intel), summarised by `iPhone checks` |
 | `web/` | Web planner: Vite + React 19 + TypeScript (strict), MapLibre GL JS. `src/core/` is a dependency-free TS port of the routing core; `src/ui`, `src/map` the UI; `scripts/sw-template.js` the offline service worker (ski data `data/*.json` is network-first so deploys show up; `data/version.json` lets an open page offer a reload). | `make web-test` (any OS, runs here too) |
 | `project.yml` | XcodeGen spec. `DoloRoutes.xcodeproj` is generated: never edit or commit it. | `xcodegen generate` |
 | `fastlane/`, `.github/workflows/` | CI, TestFlight upload, monthly data refresh. | GitHub Actions |
@@ -18,7 +18,9 @@ them step by step on the mountain. Private app shipped to the owner and friends 
 
 - Don't assume Xcode is available. Verify Swift changes by pushing a branch and reading CI:
   `gh run watch`, then `gh run view <id> --log-failed` on failure.
-- UI changes: the `app` job uploads simulator screenshots as the `screenshots` artifact. Inside a Claude cloud
+- iPhone checks run on `macos-26` and `macos-26-intel` side by side, because GitHub's Mac pools sometimes have no free
+  machine for hours. The `iPhone checks` job passes when at least one ran everything and none failed.
+- UI changes: each `app` job uploads simulator screenshots as `screenshots-<runner>`. Inside a Claude cloud
   session artifact downloads are blocked (storage host not allowed); ask the owner to open the run page, or rely
   on the UI test log (`gh run view <id> --log-failed`).
 - Data debugging without hammering Overpass: run the **Refresh ski data** workflow with `keep_raw` on a branch,
