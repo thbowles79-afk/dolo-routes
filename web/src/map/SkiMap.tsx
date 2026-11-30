@@ -48,6 +48,8 @@ export interface FocusRequest {
 interface Props {
   network: SkiNetwork;
   route: LonLat[];
+  /** The route step picked in the step list, drawn with a highlight on top of the route. */
+  highlight: LonLat[];
   stops: LonLat[];
   selectedEdgeId: string | null;
   avoidedEdgeIds: string[];
@@ -113,6 +115,7 @@ const idsFilter = (ids: string[]): FilterSpecification => ['in', ['get', 'id'], 
 function installLayers(map: MapLibreMap, net: SkiNetwork, hasGlyphs: boolean) {
   map.addSource('dolo-network', { type: 'geojson', data: networkGeoJSON(net) });
   map.addSource('dolo-route', { type: 'geojson', data: emptyLine([]) });
+  map.addSource('dolo-step', { type: 'geojson', data: emptyLine([]) });
   map.addSource('dolo-stops', { type: 'geojson', data: stopPoints([]) });
 
   const isRun: FilterSpecification = ['==', ['get', 'kind'], 'run'];
@@ -156,6 +159,11 @@ function installLayers(map: MapLibreMap, net: SkiNetwork, hasGlyphs: boolean) {
   map.addLayer({
     id: 'dolo-route-casing', type: 'line', source: 'dolo-route', layout: round,
     paint: { 'line-color': '#ffffff', 'line-width': width(7, 11) },
+  });
+  // Same yellow as a tapped lift or run, wider than the route's white casing so it rings the purple line.
+  map.addLayer({
+    id: 'dolo-step-glow', type: 'line', source: 'dolo-step', layout: round,
+    paint: { 'line-color': C.select, 'line-width': width(13, 19) },
   });
   map.addLayer({
     id: 'dolo-route', type: 'line', source: 'dolo-route', layout: round,
@@ -252,13 +260,19 @@ export function SkiMap(props: Props) {
     };
   }, [network]);
 
-  const { route, stops, selectedEdgeId, avoidedEdgeIds, focus, padding } = props;
+  const { route, highlight, stops, selectedEdgeId, avoidedEdgeIds, focus, padding } = props;
 
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
     (map.getSource('dolo-route') as GeoJSONSource | undefined)?.setData(emptyLine(route));
   }, [ready, route]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    (map.getSource('dolo-step') as GeoJSONSource | undefined)?.setData(emptyLine(highlight));
+  }, [ready, highlight]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -963,3 +963,15 @@ a.btn {
     padding: 0 6px;
   }
 }
+
+/* ---------- Step picked in the list (highlighted on the map in the same yellow) ---------- */
+
+.step button.step-focus[aria-current='true'] {
+  background: #fff4c2;
+  box-shadow: 0 0 0 5px #fff4c2;
+}
+
+.step:has(.step-focus[aria-current='true']) .plate {
+  outline: 3px solid var(--select);
+  outline-offset: 1px;
+}
