@@ -111,8 +111,8 @@ export function Panel(props: Props) {
           {waypoints.length === 0 ? (
             <>
               <p className="hint">
-                Tap a lift or run on the map, or search for one, to start. Add more stops and the planner fills in the lifts
-                and runs in between.
+                Tap a lift or run on the map, or search for one or for a village, pass or hut, to start. Add more stops and the
+                planner fills in the lifts and runs in between.
               </p>
               <div className="btn-row" style={{ marginTop: 12 }}>
                 <button type="button" className="btn" onClick={props.onLocate} disabled={props.locating}>

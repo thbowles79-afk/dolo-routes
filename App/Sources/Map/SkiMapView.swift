@@ -11,6 +11,8 @@ struct MapOverlay: Equatable {
     var highlightCoordinates: [Coordinate] = []
     var waypointCoordinates: [Coordinate] = []
     var selectedEdgeID: String? = nil
+    /// A village, pass or hut picked in search or on the map: ringed in yellow.
+    var selectedPlaceID: String? = nil
     var avoidedEdgeIDs: Set<String> = []
     /// Draw the ski bus lines (only while "Use ski buses" is on).
     var showBuses = false
@@ -18,13 +20,14 @@ struct MapOverlay: Equatable {
     var focus: FocusRequest? = nil
 }
 
-/// MapLibre map showing the Dolomites piste network (colored by difficulty), lifts, the planned
+/// MapLibre map showing the Dolomites piste network (colored by difficulty), lifts, huts and passes, the planned
 /// route, numbered stops and the user's position.
 struct SkiMapView: UIViewRepresentable {
     let network: SkiNetwork?
     let styleURL: URL
     var overlay: MapOverlay
     var onTapEdge: (String) -> Void = { _ in }
+    var onTapPlace: (String) -> Void = { _ in }
     var onTapEmpty: (Coordinate) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
@@ -74,6 +77,9 @@ struct SkiMapView: UIViewRepresentable {
             static let avoided = "dolo-avoided"
             static let labels = "dolo-labels"
             static let buses = "dolo-buses"
+            static let places = "dolo-places"
+            static let placeLabels = "dolo-place-labels"
+            static let placeSelected = "dolo-place-selected"
             static func runs(_ difficulty: String) -> String { "dolo-runs-\(difficulty)" }
         }
 
@@ -166,6 +172,10 @@ struct SkiMapView: UIViewRepresentable {
             style.addSource(highlightSource)
             style.addLayer(line(ID.highlight, highlightSource, color: PisteColors.current, width: 7))
 
+            if let network = parent.network {
+                installPlaces(network, in: style)
+            }
+
             if parent.network != nil {
                 let labels = MLNSymbolStyleLayer(identifier: ID.labels, source: style.source(withIdentifier: ID.network)!)
                 labels.predicate = NSPredicate(format: "label != '' AND kind != 'bus'")
@@ -196,6 +206,49 @@ struct SkiMapView: UIViewRepresentable {
             numbers.textAllowsOverlap = NSExpression(forConstantValue: true)
             numbers.iconAllowsOverlap = NSExpression(forConstantValue: true)
             style.addLayer(numbers)
+        }
+
+        /// Huts and passes as small brown dots from zoom 11.5, named from 13 (villages are on the base map already).
+        /// The selected place, of any kind, gets a yellow ring.
+        private func installPlaces(_ network: SkiNetwork, in style: MLNStyle) {
+            let points = network.places.map { place -> MLNPointFeature in
+                let p = MLNPointFeature()
+                p.coordinate = place.coordinate.clCoordinate
+                p.attributes = ["id": place.id, "kind": place.kind.rawValue, "label": place.name]
+                return p
+            }
+            let source = MLNShapeSource(identifier: ID.places, features: points, options: nil)
+            style.addSource(source)
+
+            let selected = MLNCircleStyleLayer(identifier: ID.placeSelected, source: source)
+            selected.circleRadius = NSExpression(forConstantValue: 12)
+            selected.circleColor = NSExpression(forConstantValue: PisteColors.current)
+            selected.circleOpacity = NSExpression(forConstantValue: 0.9)
+            selected.predicate = NSPredicate(format: "id == '__none__'")
+            style.addLayer(selected)
+
+            let dots = MLNCircleStyleLayer(identifier: ID.places, source: source)
+            dots.predicate = NSPredicate(format: "kind != 'village'")
+            dots.circleRadius = NSExpression(forConstantValue: 5)
+            dots.circleColor = NSExpression(forConstantValue: PisteColors.place)
+            dots.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
+            dots.circleStrokeWidth = NSExpression(forConstantValue: 1.5)
+            dots.minimumZoomLevel = 11.5
+            style.addLayer(dots)
+
+            let labels = MLNSymbolStyleLayer(identifier: ID.placeLabels, source: source)
+            labels.predicate = NSPredicate(format: "kind != 'village'")
+            labels.text = NSExpression(forKeyPath: "label")
+            labels.textFontNames = NSExpression(forConstantValue: MapConfiguration.labelFont)
+            labels.textFontSize = NSExpression(forConstantValue: 11.5)
+            labels.textColor = NSExpression(forConstantValue: PisteColors.place)
+            labels.textHaloColor = NSExpression(forConstantValue: UIColor.white)
+            labels.textHaloWidth = NSExpression(forConstantValue: 1.5)
+            labels.textAnchor = NSExpression(forConstantValue: "top")
+            labels.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: 0.7)))
+            labels.textOptional = NSExpression(forConstantValue: true)
+            labels.minimumZoomLevel = 13
+            style.addLayer(labels)
         }
 
         private func line(_ id: String, _ source: MLNSource, color: UIColor, width: Double) -> MLNLineStyleLayer {
@@ -239,6 +292,10 @@ struct SkiMapView: UIViewRepresentable {
                 }
                 (style.source(withIdentifier: ID.stops) as? MLNShapeSource)?.shape = MLNShapeCollectionFeature(shapes: points)
             }
+            if old?.selectedPlaceID != overlay.selectedPlaceID {
+                (style.layer(withIdentifier: ID.placeSelected) as? MLNCircleStyleLayer)?.predicate =
+                    NSPredicate(format: "id == %@", overlay.selectedPlaceID ?? "__none__")
+            }
             if old?.selectedEdgeID != overlay.selectedEdgeID {
                 (style.layer(withIdentifier: ID.selected) as? MLNLineStyleLayer)?.predicate =
                     NSPredicate(format: "id == %@", overlay.selectedEdgeID ?? "__none__")
@@ -264,6 +321,14 @@ struct SkiMapView: UIViewRepresentable {
             guard sender.state == .ended, let map = mapView else { return }
             let point = sender.location(in: map)
             let coordinate = Coordinate(map.convert(point, toCoordinateFrom: map))
+            // A hut or pass under the finger wins over the run it sits on.
+            let placeRect = CGRect(x: point.x - 12, y: point.y - 12, width: 24, height: 24)
+            let placeHit = map.visibleFeatures(in: placeRect, styleLayerIdentifiers: [ID.places, ID.placeLabels]).lazy
+                .compactMap { $0.attribute(forKey: "id") as? String }.first
+            if let placeHit {
+                parent.onTapPlace(placeHit)
+                return
+            }
             let rect = CGRect(x: point.x - 16, y: point.y - 16, width: 32, height: 32)
             var layers: Set<String> = [ID.lifts, ID.liftCasing, ID.runCasing]
             for (difficulty, _) in PisteColors.byDifficulty { layers.insert(ID.runs(difficulty)) }

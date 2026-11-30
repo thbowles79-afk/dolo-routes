@@ -27,7 +27,7 @@ struct RoutePanel: View {
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Plan a ski day").font(.headline)
-            Text("Tap a lift or run to start. Add more stops and the app finds the lifts and runs in between.")
+            Text("Tap a lift or run, or search for a village or hut, to start. Add more stops and the app finds the lifts and runs in between.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if let tours = model.network?.tours, !tours.isEmpty {
@@ -230,7 +230,7 @@ struct PreferencesSheet: View {
     }
 }
 
-/// Search lifts and runs by name or number.
+/// Search lifts and runs by name or number, and villages, passes and huts by any of their names.
 struct SearchSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -238,17 +238,28 @@ struct SearchSheet: View {
 
     var body: some View {
         NavigationStack {
-            List(results) { result in
+            List(results) { hit in
                 Button {
-                    model.focus(onEdges: result.edgeIDs)
-                    model.selectedEdgeID = result.primaryEdgeID
+                    switch hit {
+                    case .feature(let result):
+                        model.focus(onEdges: result.edgeIDs)
+                        model.selectedEdgeID = result.primaryEdgeID
+                    case .place(let place):
+                        model.focus(on: place)
+                        model.selectedPlaceID = place.id
+                    }
                     dismiss()
                 } label: {
                     HStack(spacing: 12) {
-                        StepIcon(kind: result.kind == .lift ? .lift : .run, difficulty: result.difficulty, size: 30)
+                        switch hit {
+                        case .feature(let result):
+                            StepIcon(kind: result.kind == .lift ? .lift : .run, difficulty: result.difficulty, size: 30)
+                        case .place(let place):
+                            PlaceIcon(kind: place.kind, size: 30)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(result.title).foregroundStyle(.primary)
-                            Text(result.subtitle).font(.caption).foregroundStyle(.secondary)
+                            Text(hit.title).foregroundStyle(.primary)
+                            Text(subtitle(hit)).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -256,12 +267,12 @@ struct SearchSheet: View {
             .overlay {
                 if query.isEmpty {
                     ContentUnavailableView("Search the Dolomites", systemImage: "magnifyingglass",
-                                           description: Text("Try “Saslong”, “Ciampinoi” or a lift number."))
+                                           description: Text("Try “Saslong”, “Passo Sella” or “Corvara”."))
                 } else if results.isEmpty {
                     ContentUnavailableView.search(text: query)
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lift or run name")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Lift, run, village or hut")
             .navigationTitle("Search")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -272,5 +283,12 @@ struct SearchSheet: View {
         }
     }
 
-    private var results: [SearchResult] { model.network?.search(query) ?? [] }
+    private var results: [SearchHit] { model.network?.searchAll(query) ?? [] }
+
+    private func subtitle(_ hit: SearchHit) -> String {
+        switch hit {
+        case .feature(let result): result.subtitle
+        case .place(let place): model.network?.subtitle(for: place) ?? place.kind.displayName
+        }
+    }
 }

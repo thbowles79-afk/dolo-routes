@@ -1,6 +1,6 @@
 import { distance } from './geo';
 import { formatDistance } from './format';
-import type { Difficulty, EdgeKind, LiftType, LonLat, OfflineRegion, SkiEdge, Tour } from './types';
+import type { Difficulty, EdgeKind, LiftType, LonLat, OfflineRegion, Place, PlaceKind, SkiEdge, Tour } from './types';
 import { DIFFICULTIES, LIFT_TYPES } from './types';
 
 export const SUPPORTED_SCHEMA = 2;
@@ -83,7 +83,8 @@ export function maxDifficulty(ds: (Difficulty | undefined)[]): Difficulty | unde
   return best;
 }
 
-export interface SearchResult {
+/** A lift or run in search results, grouped per feature. */
+export interface FeatureResult {
   key: string;
   kind: EdgeKind;
   title: string;
@@ -93,6 +94,57 @@ export interface SearchResult {
   liftType?: LiftType;
   edgeIDs: string[];
   primaryEdgeID: string;
+}
+
+/** A village, pass or hut in search results. */
+export interface PlaceResult {
+  key: string;
+  kind: PlaceKind;
+  title: string;
+  subtitle: string;
+  area?: string;
+  place: Place;
+}
+
+export type SearchResult = FeatureResult | PlaceResult;
+
+export function isPlaceResult(r: SearchResult): r is PlaceResult {
+  return 'place' in r;
+}
+
+const PLACE_KIND_NAME: Record<PlaceKind, string> = { village: 'Village', pass: 'Mountain pass', hut: 'Hut' };
+
+export function placeKindName(kind: PlaceKind): string {
+  return PLACE_KIND_NAME[kind];
+}
+
+/** Where a place is reached, as shown under its name: "Hut · Alta Badia", "Village · lifts at Boè". */
+export function placeSubtitle(net: SkiNetwork, p: Place): string {
+  const parts = [placeKindName(p.kind)];
+  if (p.kind === 'village') {
+    const lift = net.outgoingEdges(p.node).map((i) => net.edges[i]!).find((e) => e.kind === 'lift' && !e.descent && isNamed(e));
+    if (lift) parts.push(`lifts at ${displayName(lift)}`);
+  } else if (p.area) {
+    parts.push(p.area);
+  }
+  return parts.join(' · ');
+}
+
+const PLACE_KINDS: readonly string[] = ['village', 'pass', 'hut'];
+
+/** Places with what the apps need; anything malformed is skipped (the key is optional). */
+function decodePlaces(raw: unknown[]): Place[] {
+  const out: Place[] = [];
+  for (const item of raw) {
+    const p = item as Record<string, unknown>;
+    if (!p || typeof p.id !== 'string' || typeof p.name !== 'string' || !PLACE_KINDS.includes(p.kind as string)) continue;
+    if (typeof p.lon !== 'number' || typeof p.lat !== 'number' || typeof p.node !== 'number') continue;
+    const place: Place = { id: p.id, name: p.name, kind: p.kind as PlaceKind, lon: p.lon, lat: p.lat, node: p.node };
+    if (typeof p.area === 'string') place.area = p.area;
+    if (Array.isArray(p.aliases)) place.aliases = p.aliases.filter((a): a is string => typeof a === 'string');
+    out.push(place);
+  }
+  return out;
 }
 
 function fold(s: string): string {
@@ -105,18 +157,22 @@ export class SkiNetwork {
   readonly edges: SkiEdge[];
   readonly regions: OfflineRegion[];
   readonly tours: Tour[];
+  readonly places: Place[];
   readonly dataVersion: string;
   readonly generatedAt: string;
   readonly attribution: string;
   readonly bbox: [number, number, number, number];
   private readonly indexById = new Map<string, number>();
   private readonly outgoingByNode = new Map<number, number[]>();
+  private readonly placeById = new Map<string, Place>();
+  private readonly landmarkByNode = new Map<number, Place>();
 
   constructor(init: {
     nodes: Map<number, LonLat>;
     edges: SkiEdge[];
     regions?: OfflineRegion[];
     tours?: Tour[];
+    places?: Place[];
     dataVersion?: string;
     generatedAt?: string;
     attribution?: string;
@@ -126,6 +182,13 @@ export class SkiNetwork {
     this.edges = init.edges;
     this.regions = init.regions ?? [];
     this.tours = init.tours ?? [];
+    this.places = (init.places ?? []).filter((p) => init.nodes.has(p.node));
+    for (const p of this.places) {
+      this.placeById.set(p.id, p);
+      // Huts win over passes when both are reached at the same point; villages never name a stop.
+      const current = this.landmarkByNode.get(p.node);
+      if (p.kind !== 'village' && (!current || (current.kind === 'pass' && p.kind === 'hut'))) this.landmarkByNode.set(p.node, p);
+    }
     this.dataVersion = init.dataVersion ?? 'dev';
     this.generatedAt = init.generatedAt ?? '';
     this.attribution = init.attribution ?? '';
@@ -186,6 +249,7 @@ export class SkiNetwork {
       edges,
       regions: (d.regions as OfflineRegion[]) ?? [],
       tours: Array.isArray(d.tours) ? (d.tours as Tour[]).filter((t) => t && typeof t.id === 'string' && Array.isArray(t.waypoints)) : [],
+      places: Array.isArray(d.places) ? decodePlaces(d.places) : [],
       dataVersion: String(d.dataVersion ?? 'dev'),
       generatedAt: String(d.generatedAt ?? ''),
       attribution: String(d.attribution ?? ''),
@@ -206,6 +270,15 @@ export class SkiNetwork {
     return this.outgoingByNode.get(node) ?? [];
   }
 
+  place(id: string): Place | undefined {
+    return this.placeById.get(id);
+  }
+
+  /** The hut or pass reached at a node, which names a stop there. Villages don't: their lift does. */
+  landmarkAt(node: number): Place | undefined {
+    return this.landmarkByNode.get(node);
+  }
+
   nearestNode(p: LonLat, within = 400): { id: number; distance: number } | null {
     let best: { id: number; distance: number } | null = null;
     for (const [id, c] of this.nodes) {
@@ -216,31 +289,57 @@ export class SkiNetwork {
     return best;
   }
 
-  /** Case- and accent-insensitive search over lift and run names/refs, grouped per feature. */
+  /** Case- and accent-insensitive search over lift and run names/refs (grouped per feature) and over
+   * villages, passes and huts (by any of their names). Best matches first; a lift or run wins a tie. */
   search(query: string, limit = 40): SearchResult[] {
     const q = fold(query.trim());
     if (!q) return [];
+    // Score: 0 = name starts with the query, 5 = name contains it, +10 per field after the name.
+    const scoreOf = (fields: string[][]): number => {
+      let score = Infinity;
+      fields.forEach((hay, i) => {
+        for (const h of hay) {
+          const at = h ? fold(h).indexOf(q) : -1;
+          if (at >= 0) score = Math.min(score, i * 10 + (at === 0 ? 0 : 5));
+        }
+      });
+      return score;
+    };
+    const scored: { score: number; title: string; order: number; result: () => SearchResult }[] = [];
+    this.searchFeatures(scoreOf).forEach(([score, title, make]) => scored.push({ score, title, order: 0, result: make }));
+    for (const p of this.places) {
+      const score = scoreOf([[p.name], p.aliases ?? [], [p.area ?? '']]);
+      if (score === Infinity) continue;
+      scored.push({
+        score,
+        title: p.name,
+        order: 1,
+        result: () => {
+          const r: PlaceResult = { key: `place|${p.id}`, kind: p.kind, title: p.name, subtitle: placeSubtitle(this, p), place: p };
+          if (p.area) r.area = p.area;
+          return r;
+        },
+      });
+    }
+    return scored
+      .sort((a, b) => a.score - b.score || a.order - b.order || a.title.localeCompare(b.title))
+      .slice(0, limit)
+      .map((s) => s.result());
+  }
+
+  private searchFeatures(scoreOf: (fields: string[][]) => number): [number, string, () => FeatureResult][] {
     const groups = new Map<string, { edges: SkiEdge[]; score: number }>();
     for (const e of this.edges) {
       if (e.kind === 'link' || e.kind === 'bus' || e.descent || !isNamed(e)) continue;
       const title = displayName(e);
-      const hay = [title, e.ref ?? '', e.area ?? ''];
-      let score = Infinity;
-      hay.forEach((h, i) => {
-        if (!h) return;
-        const at = fold(h).indexOf(q);
-        if (at >= 0) score = Math.min(score, i * 10 + (at === 0 ? 0 : 5));
-      });
+      const score = scoreOf([[title], [e.ref ?? ''], [e.area ?? '']]);
       if (score === Infinity) continue;
       const key = `${e.kind}|${title}|${e.area ?? ''}`;
       const g = groups.get(key);
       if (g) g.edges.push(e);
       else groups.set(key, { edges: [e], score });
     }
-    return [...groups.entries()]
-      .sort(([, a], [, b]) => a.score - b.score || displayName(a.edges[0]!).localeCompare(displayName(b.edges[0]!)))
-      .slice(0, limit)
-      .map(([key, g]) => {
+    return [...groups.entries()].map(([key, g]): [number, string, () => FeatureResult] => [g.score, displayName(g.edges[0]!), () => {
         const primary = g.edges.reduce((a, b) => (b.lengthM > a.lengthM ? b : a));
         const total = g.edges.reduce((s, e) => s + e.lengthM, 0);
         const difficulty = maxDifficulty(g.edges.map((e) => e.difficulty));
@@ -249,7 +348,7 @@ export class SkiNetwork {
         else parts.push(difficulty ? capitalize(COLOR_NAME[difficulty]) : 'Run');
         parts.push(formatDistance(total));
         if (primary.area) parts.push(primary.area);
-        const result: SearchResult = {
+        const result: FeatureResult = {
           key,
           kind: primary.kind,
           title: displayName(primary),
@@ -261,6 +360,6 @@ export class SkiNetwork {
         if (difficulty) result.difficulty = difficulty;
         if (primary.liftType) result.liftType = primary.liftType;
         return result;
-      });
+      }]);
   }
 }

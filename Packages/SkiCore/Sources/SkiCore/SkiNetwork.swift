@@ -186,18 +186,36 @@ public final class SkiNetwork: Sendable {
     public let regions: [OfflineRegion]
     /// Ready-made tours shipped with the data.
     public let tours: [Tour]
+    /// Villages, passes and huts to search for (only those reached at a node of this network).
+    public let places: [Place]
 
     private let indexByID: [String: Int]
     private let outgoingByNode: [Int64: [Int]]
+    private let placeByID: [String: Place]
+    private let landmarkByNode: [Int64: Place]
 
     public init(
         nodes: [Int64: Coordinate], edges: [SkiEdge], regions: [OfflineRegion] = [], tours: [Tour] = [],
+        places: [Place] = [],
         dataVersion: String = "dev", generatedAt: String = "", attribution: String = "", bounds: BoundingBox? = nil
     ) {
         self.nodes = nodes
         self.edges = edges
         self.regions = regions
         self.tours = tours
+        let reachable = places.filter { nodes[$0.node] != nil }
+        self.places = reachable
+        var placeByID: [String: Place] = [:]
+        var landmarks: [Int64: Place] = [:]
+        for p in reachable {
+            placeByID[p.id] = p
+            // Huts win over passes when both are reached at the same point; villages never name a stop.
+            guard p.kind != .village else { continue }
+            if let current = landmarks[p.node], !(current.kind == .pass && p.kind == .hut) { continue }
+            landmarks[p.node] = p
+        }
+        self.placeByID = placeByID
+        self.landmarkByNode = landmarks
         self.dataVersion = dataVersion
         self.generatedAt = generatedAt
         self.attribution = attribution
@@ -217,6 +235,11 @@ public final class SkiNetwork: Sendable {
     public func edge(id: String) -> SkiEdge? { indexByID[id].map { edges[$0] } }
 
     public func outgoingEdges(from node: Int64) -> [Int] { outgoingByNode[node] ?? [] }
+
+    public func place(id: String) -> Place? { placeByID[id] }
+
+    /// The hut or pass reached at a node, which names a stop there. Villages don't: their lift does.
+    public func landmark(at node: Int64) -> Place? { landmarkByNode[node] }
 
     public var lifts: [SkiEdge] { edges.filter { $0.kind == .lift } }
 
@@ -293,6 +316,7 @@ public final class SkiNetwork: Sendable {
             edges: edges,
             regions: dto.regions,
             tours: dto.tours?.compactMap(\.value) ?? [],
+            places: dto.places?.compactMap(\.value) ?? [],
             dataVersion: dto.dataVersion,
             generatedAt: dto.generatedAt,
             attribution: dto.attribution,
@@ -319,11 +343,15 @@ public struct SearchResult: Identifiable, Hashable, Sendable {
 
 extension SkiNetwork {
     /// Case- and accent-insensitive search over lift and run names/refs, grouped per feature.
+    /// `searchAll` adds villages, passes and huts.
     public func search(_ query: String, limit: Int = 40) -> [SearchResult] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return [] }
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return scoredFeatures(q).prefix(limit).map { $0.result }
+    }
 
+    /// Every matching lift and run with its match score, best first.
+    func scoredFeatures(_ q: String) -> [(score: Int, result: SearchResult)] {
         struct Group {
             var edges: [SkiEdge]
             var score: Int
@@ -332,13 +360,7 @@ extension SkiNetwork {
         var order: [String] = []
         for e in edges where e.kind != .link && e.kind != .bus && !e.isDescent && e.isNamed {
             let title = e.displayName
-            let haystacks = [title, e.ref ?? "", e.area ?? ""]
-            var score = Int.max
-            for (i, h) in haystacks.enumerated() where !h.isEmpty {
-                guard let r = h.range(of: q, options: options) else { continue }
-                let prefix = r.lowerBound == h.startIndex
-                score = min(score, i * 10 + (prefix ? 0 : 5))
-            }
+            let score = Self.matchScore(q, in: [[title], [e.ref ?? ""], [e.area ?? ""]])
             guard score != Int.max else { continue }
             let key = "\(e.kind.rawValue)|\(title)|\(e.area ?? "")"
             if groups[key] == nil {
@@ -354,7 +376,7 @@ extension SkiNetwork {
             if ga.score != gb.score { return ga.score < gb.score }
             return ga.edges[0].displayName.localizedStandardCompare(gb.edges[0].displayName) == .orderedAscending
         }
-        return sortedKeys.prefix(limit).compactMap { key -> SearchResult? in
+        return sortedKeys.compactMap { key -> (score: Int, result: SearchResult)? in
             guard let g = groups[key], let primary = g.edges.max(by: { $0.lengthM < $1.lengthM }) else { return nil }
             let total = g.edges.reduce(0) { $0 + $1.lengthM }
             let difficulty = g.edges.compactMap(\.difficulty).max()
@@ -366,7 +388,7 @@ extension SkiNetwork {
             }
             parts.append(RouteFormatting.distance(total))
             if let area = primary.area { parts.append(area) }
-            return SearchResult(
+            return (g.score, SearchResult(
                 kind: primary.kind,
                 title: primary.displayName,
                 subtitle: parts.joined(separator: " · "),
@@ -375,7 +397,7 @@ extension SkiNetwork {
                 liftType: primary.liftType,
                 edgeIDs: g.edges.map(\.id),
                 primaryEdgeID: primary.id
-            )
+            ))
         }
     }
 }
@@ -393,6 +415,8 @@ private struct DatasetDTO: Decodable {
     let regions: [OfflineRegion]
     /// Optional: a tour that doesn't decode is left out rather than failing the whole dataset.
     let tours: [Lossy<Tour>]?
+    /// Optional too: villages, passes and huts (a place that doesn't decode is skipped).
+    let places: [Lossy<Place>]?
 }
 
 private struct Lossy<T: Decodable>: Decodable {

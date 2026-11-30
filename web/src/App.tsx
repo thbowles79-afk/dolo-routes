@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { bboxOf } from './core/geo';
-import { displayName, SkiNetwork } from './core/network';
+import { displayName, isPlaceResult, SkiNetwork } from './core/network';
 import { linkFromHash, type RouteLink } from './core/routeLink';
-import type { PlannedRoute, RouteStep } from './core/types';
+import type { Place, PlannedRoute, RouteStep } from './core/types';
 import { SkiMap, type FocusRequest } from './map/SkiMap';
 import { useIsDesktop, useNewerSkiData, usePlanner, useSavedRoutes } from './state';
 import { Toast, UpdateBanner } from './ui/Common';
 import { AboutDialog, SaveDialog, SavedDialog, SearchDialog, ShareDialog } from './ui/Dialogs';
-import { FeatureCard } from './ui/FeatureCard';
+import { FeatureCard, PlaceCard } from './ui/FeatureCard';
 import { IconBookmark, IconInfo, IconSearch } from './ui/Icons';
 import { Panel } from './ui/Panel';
 
@@ -54,6 +54,7 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
   const saved = useSavedRoutes();
   const isDesktop = useIsDesktop();
   const [selected, setSelected] = useState<string | null>(null);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [expanded, setExpanded] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -107,11 +108,29 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
   );
 
   const selectedEdge = selected ? net.edge(selected) : undefined;
+  const selectedPlace = selectedPlaceId ? net.place(selectedPlaceId) : undefined;
   const avoided = planner.prefs.avoidedEdgeIDs;
 
   const act = (fn: () => void) => {
     fn();
     setSelected(null);
+    setSelectedPlaceId(null);
+  };
+  const selectEdge = (id: string | null) => {
+    setSelected(id);
+    setSelectedPlaceId(null);
+  };
+  const selectPlace = (p: Place) => {
+    setSelectedPlaceId(p.id);
+    setSelected(null);
+    setPicked(null);
+  };
+  const focusPlace = (p: Place) => {
+    const at = net.nodes.get(p.node) ?? [p.lon, p.lat];
+    const lons = [p.lon, at[0]];
+    const lats = [p.lat, at[1]];
+    // At least ~1.5 km across, so the hut or village is shown with the lifts around it.
+    focusOn([Math.min(...lons) - 0.01, Math.min(...lats) - 0.006, Math.max(...lons) + 0.01, Math.max(...lats) + 0.006]);
   };
 
   const locate = () => {
@@ -137,7 +156,7 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
   const highlightedStep = picked && picked.route === planner.route ? planner.route.steps[picked.stepId] ?? null : null;
   const focusStep = (s: RouteStep) => {
     if (planner.route) setPicked({ route: planner.route, stepId: s.id });
-    setSelected(null); // one highlight at a time
+    selectEdge(null); // one highlight at a time
     if (!isDesktop) setExpanded(false); // on phones, make room so the highlighted lift or run is visible
     focusOn(bboxOf(s.geometry));
   };
@@ -160,7 +179,7 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
         onOpenAbout={() => setOpen('about')}
         onLoadTour={(tour) => {
           planner.loadTour(tour);
-          setSelected(null);
+          selectEdge(null);
           const coords = tour.waypoints.map((w) => ('edge' in w ? net.edge(w.edge)?.geometry[0] : net.nodes.get(w.node)));
           focusOn(bboxOf(coords.filter((c): c is [number, number] => Boolean(c))));
         }}
@@ -172,23 +191,28 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
           highlight={highlightedStep?.geometry ?? NO_COORDS}
           stops={planner.stopCoords}
           selectedEdgeId={selected}
+          selectedPlaceId={selectedPlaceId}
           avoidedEdgeIds={avoided}
           showBuses={planner.prefs.useSkiBuses === true}
           focus={focus}
           padding={padding}
           onSelectEdge={(id) => {
-            setSelected(id);
+            selectEdge(id);
             setPicked(null);
           }}
+          onSelectPlace={(id) => {
+            const p = net.place(id);
+            if (p) selectPlace(p);
+          }}
           onClearSelection={() => {
-            setSelected(null);
+            selectEdge(null);
             setPicked(null);
           }}
         />
         <div className="map-top">
-          <button type="button" className="search-pill" onClick={() => setOpen('search')} aria-label="Find a lift or run">
+          <button type="button" className="search-pill" onClick={() => setOpen('search')} aria-label="Find a lift, run or place">
             <IconSearch />
-            <span>Find a lift or run</span>
+            <span>Find a lift, run or place</span>
             <kbd aria-hidden="true">/</kbd>
           </button>
           <button type="button" className="icon-btn mobile-only" aria-label="Saved routes" onClick={() => setOpen('saved')}>
@@ -217,6 +241,16 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
             onClose={() => setSelected(null)}
           />
         )}
+        {selectedPlace && (
+          <PlaceCard
+            net={net}
+            place={selectedPlace}
+            hasStops={planner.waypoints.length > 0}
+            onStart={() => act(() => planner.setWaypoints((w) => [{ node: selectedPlace.node }, ...w.slice(1)]))}
+            onAddStop={() => act(() => planner.setWaypoints((w) => [...w, { node: selectedPlace.node }]))}
+            onClose={() => setSelectedPlaceId(null)}
+          />
+        )}
       </main>
 
       {open === 'search' && (
@@ -225,7 +259,12 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
           onClose={() => setOpen(null)}
           onPick={(r) => {
             setOpen(null);
-            setSelected(r.primaryEdgeID);
+            if (isPlaceResult(r)) {
+              selectPlace(r.place);
+              focusPlace(r.place);
+              return;
+            }
+            selectEdge(r.primaryEdgeID);
             focusOn(bboxOf(r.edgeIDs.flatMap((id) => net.edge(id)?.geometry ?? [])));
           }}
         />
@@ -266,7 +305,7 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
           onOpen={(r) => {
             planner.load(r.link, r.id);
             setOpen(null);
-            setSelected(null);
+            selectEdge(null);
             const coords = r.link.w.map((w) => ('edge' in w ? net.edge(w.edge)?.geometry[0] : net.nodes.get(w.node)));
             focusOn(bboxOf(coords.filter((c): c is [number, number] => Boolean(c))));
           }}
@@ -278,6 +317,7 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
       {open === 'about' && <AboutDialog net={net} onClose={() => setOpen(null)} />}
       <Toast message={toast} />
       {selectedEdge && <span className="visually-hidden" aria-live="polite">Selected {displayName(selectedEdge)}</span>}
+      {selectedPlace && <span className="visually-hidden" aria-live="polite">Selected {selectedPlace.name}</span>}
     </div>
   );
 }

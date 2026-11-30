@@ -97,6 +97,14 @@ struct PlannerTests {
         #expect(try JSONDecoder().decode(RoutePreferences.self, from: Data(on.utf8)).useSkiBuses)
     }
 
+    @Test func plansToAHutHalfWayDownARun() throws {
+        let route = try Fixtures.planner.plan(
+            waypoints: [.edge("l100"), .node(41)], preferences: RoutePreferences(maxDifficulty: .advanced)
+        ).get()
+        #expect(route.edgeIDs == ["l100", "x2-40", "r103:40-41"])
+        #expect(route.steps.map(\.title) == ["Valley Gondola", "Panorama"])
+    }
+
     @Test func loadingATourRaisesLimitsButNeverLowersThem() throws {
         let tour = try #require(Fixtures.network.tours.first)
         let blue = RoutePreferences(maxDifficulty: .easy, ability: .sporty, avoidedEdgeIDs: ["l107"]).applying(tour)

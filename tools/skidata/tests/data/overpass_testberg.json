@@ -325,6 +325,107 @@
    }
   },
   {
+   "type": "way",
+   "id": 112,
+   "nodes": [
+    300,
+    301,
+    302,
+    303,
+    300
+   ],
+   "geometry": [
+    {
+     "lat": 46.5151,
+     "lon": 11.8201
+    },
+    {
+     "lat": 46.5151,
+     "lon": 11.8203
+    },
+    {
+     "lat": 46.5153,
+     "lon": 11.8203
+    },
+    {
+     "lat": 46.5153,
+     "lon": 11.8201
+    },
+    {
+     "lat": 46.5151,
+     "lon": 11.8201
+    }
+   ],
+   "tags": {
+    "building": "yes",
+    "amenity": "restaurant",
+    "name": "Gipfelstube"
+   }
+  },
+  {
+   "type": "node",
+   "id": 500,
+   "lon": 11.799,
+   "lat": 46.499,
+   "tags": {
+    "place": "village",
+    "name": "Testdorf",
+    "name:it": "Paese di Prova"
+   }
+  },
+  {
+   "type": "node",
+   "id": 501,
+   "lon": 11.8135,
+   "lat": 46.509,
+   "tags": {
+    "mountain_pass": "yes",
+    "natural": "saddle",
+    "name": "Testjoch"
+   }
+  },
+  {
+   "type": "node",
+   "id": 502,
+   "lon": 11.8119,
+   "lat": 46.5085,
+   "tags": {
+    "tourism": "alpine_hut",
+    "name": "Baita Testa",
+    "name:de": "Testahütte"
+   }
+  },
+  {
+   "type": "node",
+   "id": 503,
+   "lon": 11.812,
+   "lat": 46.5086,
+   "tags": {
+    "amenity": "restaurant",
+    "name": "Baita  Testa"
+   }
+  },
+  {
+   "type": "node",
+   "id": 504,
+   "lon": 11.7985,
+   "lat": 46.4992,
+   "tags": {
+    "amenity": "restaurant",
+    "name": "Pizzeria Testdorf"
+   }
+  },
+  {
+   "type": "node",
+   "id": 505,
+   "lon": 11.792,
+   "lat": 46.518,
+   "tags": {
+    "amenity": "restaurant",
+    "name": "Fernblick"
+   }
+  },
+  {
    "type": "relation",
    "id": 200,
    "members": [

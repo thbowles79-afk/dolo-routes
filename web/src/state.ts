@@ -28,12 +28,14 @@ function write(key: string, value: unknown): boolean {
   }
 }
 
-/** Stop title shown in lists: the lift/run name, or the feature that starts at a map point. */
+/** Stop title shown in lists: the lift/run name, the hut or pass there, or the feature that starts at a map point. */
 export function waypointTitle(net: SkiNetwork, w: Waypoint): string {
   if ('edge' in w) {
     const e = net.edge(w.edge);
     return e ? displayName(e) : 'Unknown stop';
   }
+  const landmark = net.landmarkAt(w.node);
+  if (landmark) return landmark.name;
   const starting = net.outgoingEdges(w.node).map((i) => net.edges[i]!);
   const named = starting.find((e) => e.kind !== 'link' && e.kind !== 'bus' && (e.name || e.ref));
   return named ? `At ${displayName(named)}` : 'Map point';

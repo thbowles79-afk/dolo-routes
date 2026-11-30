@@ -25,6 +25,7 @@
   --piste-unknown: #8c949f;
   --lift: #2e3440;
   --bus: #0f7a74;
+  --place: #7a4a24; /* brown, like Italian signs for huts, passes and villages */
 
   --font: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --sign: 72%; /* font-stretch for signage */
@@ -569,6 +570,10 @@ a.btn {
 
 .plate-bus {
   background: var(--bus);
+}
+
+.plate-place {
+  background: var(--place);
 }
 
 .plate-transfer {

@@ -18,6 +18,10 @@ Layout (not to scale):
                                     12  1 (valley) -- D1 Kids T-bar 70->71, R6 Kids slope
 
 Ski bus "Testberg shuttle": valley (1, Valley Gondola) <-> Upper Chair bottom (30), every 20 min.
+
+Places: village Testdorf (by the valley station), pass Testjoch (by the Upper Chair), hut Baita Testa half-way
+down Panorama (so Panorama is split at node 41) and the Gipfelstube restaurant at the top. The pizzeria in the
+village, a far-away restaurant and a second Baita Testa node must be left out.
 """
 
 from __future__ import annotations
@@ -31,7 +35,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from skidata import buses, osm, tours  # noqa: E402
+from skidata import buses, osm, places, tours  # noqa: E402
 from skidata.export import to_dataset, write_json  # noqa: E402
 from skidata.graph import build_network, quality_report  # noqa: E402
 from skidata.regions import build_regions  # noqa: E402
@@ -78,6 +82,11 @@ NODES: dict[int, tuple[float, float]] = {
     95: (11.8010, 46.5010),
     96: (11.8020, 46.5010),
     97: (11.8020, 46.5020),
+    # Gipfelstube restaurant building (a way: its centre counts)
+    300: (11.8201, 46.5151),
+    301: (11.8203, 46.5151),
+    302: (11.8203, 46.5153),
+    303: (11.8201, 46.5153),
     # Area outline
     900: (11.7950, 46.4950),
     901: (11.8250, 46.4950),
@@ -96,6 +105,10 @@ def way(wid: int, nodes: list[int], tags: dict[str, str]) -> dict:
     }
 
 
+def node(nid: int, lonlat: tuple[float, float], tags: dict[str, str]) -> dict:
+    return {"type": "node", "id": nid, "lon": lonlat[0], "lat": lonlat[1], "tags": tags}
+
+
 def overpass_fixture() -> dict:
     elements = [
         way(100, [1, 2], {"aerialway": "gondola", "name": "Valley Gondola", "aerialway:duration": "6"}),
@@ -110,6 +123,13 @@ def overpass_fixture() -> dict:
         way(111, [90, 91], {"aerialway": "goods"}),
         way(110, [95, 96, 97, 95], {"piste:type": "downhill", "area": "yes", "piste:difficulty": "easy"}),
         way(109, [900, 901, 902, 903, 900], {"landuse": "winter_sports", "name": "Testberg"}),
+        way(112, [300, 301, 302, 303, 300], {"building": "yes", "amenity": "restaurant", "name": "Gipfelstube"}),
+        node(500, (11.7990, 46.4990), {"place": "village", "name": "Testdorf", "name:it": "Paese di Prova"}),
+        node(501, (11.8135, 46.5090), {"mountain_pass": "yes", "natural": "saddle", "name": "Testjoch"}),
+        node(502, (11.8119, 46.5085), {"tourism": "alpine_hut", "name": "Baita Testa", "name:de": "Testahütte"}),
+        node(503, (11.8120, 46.5086), {"amenity": "restaurant", "name": "Baita  Testa"}),  # mapped twice
+        node(504, (11.7985, 46.4992), {"amenity": "restaurant", "name": "Pizzeria Testdorf"}),  # in the village
+        node(505, (11.7920, 46.5180), {"amenity": "restaurant", "name": "Fernblick"}),  # nowhere near a piste
         {
             "type": "relation",
             "id": 200,
@@ -179,13 +199,15 @@ GOLDEN_CASES = [
 
 def build() -> tuple[dict, dict, list[dict]]:
     raw = overpass_fixture()
-    net = build_network(osm.parse_overpass(raw))
+    data = osm.parse_overpass(raw)
+    places.attach(data)
+    net = build_network(data)
     regions = build_regions(net, min_lifts=1)
     stats = quality_report(net)
     stats["busEdges"] = buses.add_ski_buses(net, TESTBERG_BUSES)
     dataset = to_dataset(
         net, regions, BBOX, stats, generated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
-        tours=tours.resolve(net, TESTBERG_TOURS),
+        tours=tours.resolve(net, TESTBERG_TOURS), places=places.export(net, data.places),
     )
     golden = []
     for case in GOLDEN_CASES:

@@ -21,8 +21,14 @@ struct PlanView: View {
                 onTapEdge: { id in
                     withAnimation(.snappy) { model.selectedEdgeID = id }
                 },
+                onTapPlace: { id in
+                    withAnimation(.snappy) { model.selectedPlaceID = id }
+                },
                 onTapEmpty: { _ in
-                    withAnimation(.snappy) { model.selectedEdgeID = nil }
+                    withAnimation(.snappy) {
+                        model.selectedEdgeID = nil
+                        model.selectedPlaceID = nil
+                    }
                 }
             )
             .ignoresSafeArea(edges: .top)
@@ -30,6 +36,9 @@ struct PlanView: View {
             VStack(spacing: 10) {
                 if let id = model.selectedEdgeID, let edge = model.network?.edge(id: id) {
                     FeatureCard(edge: edge)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if let id = model.selectedPlaceID, let place = model.network?.place(id: id) {
+                    PlaceCard(place: place)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 RoutePanel(
@@ -80,6 +89,7 @@ struct PlanView: View {
             routeCoordinates: model.plannedRoute?.coordinates ?? [],
             waypointCoordinates: model.waypoints.compactMap { model.coordinate(for: $0) },
             selectedEdgeID: model.selectedEdgeID,
+            selectedPlaceID: model.selectedPlaceID,
             avoidedEdgeIDs: model.preferences.avoidedEdgeIDs,
             showBuses: model.preferences.useSkiBuses,
             focus: model.focus
@@ -89,7 +99,7 @@ struct PlanView: View {
     private var topBar: some View {
         HStack(spacing: 10) {
             Button { showSearch = true } label: {
-                Label("Search lifts & runs", systemImage: "magnifyingglass")
+                Label("Search lifts, runs & places", systemImage: "magnifyingglass")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
@@ -185,6 +195,58 @@ struct FeatureCard: View {
         withAnimation(.snappy) {
             change()
             model.selectedEdgeID = nil
+        }
+    }
+}
+
+/// Details and actions for the village, pass or hut picked in search or on the map. Routes go to where it is
+/// reached (a lift's valley station, or the nearest lift station or run point), as the subtitle says.
+struct PlaceCard: View {
+    @Environment(AppModel.self) private var model
+    let place: Place
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                PlaceIcon(kind: place.kind)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(place.name).font(.headline)
+                    Text(model.network?.subtitle(for: place) ?? place.kind.displayName)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button {
+                    withAnimation(.snappy) { model.selectedPlaceID = nil }
+                } label: {
+                    Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+            }
+            HStack(spacing: 8) {
+                if model.waypoints.isEmpty {
+                    Button("Start here") { act { model.setStart(.node(place.node)) } }
+                        .buttonStyle(.borderedProminent)
+                } else {
+                    Button("Add stop") { act { model.addStop(.node(place.node)) } }
+                        .buttonStyle(.borderedProminent)
+                    Button("Start here") { act { model.setStart(.node(place.node)) } }
+                        .buttonStyle(.bordered)
+                }
+                Spacer()
+            }
+            .controlSize(.regular)
+        }
+        .padding(14)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("placeCard")
+    }
+
+    private func act(_ change: () -> Void) {
+        withAnimation(.snappy) {
+            change()
+            model.selectedPlaceID = nil
         }
     }
 }

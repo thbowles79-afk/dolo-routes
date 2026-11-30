@@ -91,6 +91,8 @@ def build_network(data: osm.OsmSkiData, snap: SnapConfig = SnapConfig()) -> Netw
     endpoints = lift_ends | run_starts | run_ends
 
     split_nodes: set[int] = {n for n in run_use if run_use[n] >= 2 or n in endpoints or n in conn_use}
+    # Places (places.attach) are reached at a run vertex: split there so it is a node you can route to.
+    split_nodes |= {p.node for p in data.places if p.node is not None}
     conn_split: set[int] = {
         n for n in conn_use if conn_use[n] >= 2 or n in run_use or n in lift_ends
     } | {w.nodes[0] for w in data.connections} | {w.nodes[-1] for w in data.connections}

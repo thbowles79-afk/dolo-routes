@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { formatDistance, formatDuration } from '../core/format';
-import type { SearchResult, SkiNetwork } from '../core/network';
+import { isPlaceResult, type SearchResult, type SkiNetwork } from '../core/network';
 import { appURL } from '../core/routeLink';
 import { shareText } from '../core/steps';
 import type { PlannedRoute } from '../core/types';
@@ -12,9 +12,9 @@ export function SearchDialog({ net, onPick, onClose }: { net: SkiNetwork; onPick
   const [query, setQuery] = useState('');
   const results = useMemo(() => net.search(query), [net, query]);
   return (
-    <Dialog title="Find a lift or run" onClose={onClose}>
+    <Dialog title="Find a lift, run or place" onClose={onClose}>
       <label className="visually-hidden" htmlFor="search-input">
-        Lift or run name or number
+        Lift, run, village, pass or hut
       </label>
       <input
         id="search-input"
@@ -22,7 +22,7 @@ export function SearchDialog({ net, onPick, onClose }: { net: SkiNetwork; onPick
         data-autofocus
         type="search"
         autoComplete="off"
-        placeholder="Saslong, Ciampinoi, 12…"
+        placeholder="Saslong, Passo Sella, Corvara…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
@@ -38,7 +38,11 @@ export function SearchDialog({ net, onPick, onClose }: { net: SkiNetwork; onPick
         {results.map((r) => (
           <li key={r.key}>
             <button type="button" className="result" onClick={() => onPick(r)}>
-              <Plate kind={r.kind === 'lift' ? 'lift' : 'run'} difficulty={r.difficulty} />
+              {isPlaceResult(r) ? (
+                <Plate kind={r.kind} />
+              ) : (
+                <Plate kind={r.kind === 'lift' ? 'lift' : 'run'} difficulty={r.difficulty} />
+              )}
               <span>
                 <span className="result-title">{r.title}</span>
                 <span className="result-sub">{r.subtitle}</span>
