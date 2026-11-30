@@ -43,7 +43,13 @@ final class AppModel {
     }
     private(set) var plannedRoute: PlannedRoute? = nil
     private(set) var planningError: PlanningError? = nil
-    var selectedEdgeID: String? = nil
+    /// The lift or run, or the village, pass or hut, picked on the map or in search. One at a time.
+    var selectedEdgeID: String? = nil {
+        didSet { if selectedEdgeID != nil { selectedPlaceID = nil } }
+    }
+    var selectedPlaceID: String? = nil {
+        didSet { if selectedPlaceID != nil { selectedEdgeID = nil } }
+    }
     var focus: FocusRequest? = nil
     /// Set while a saved route is open in the planner, so saving updates it.
     private(set) var editingRouteID: UUID? = nil
@@ -147,6 +153,7 @@ final class AppModel {
     func clearPlan() {
         waypoints = []
         selectedEdgeID = nil
+        selectedPlaceID = nil
         editingRouteID = nil
         importedName = nil
         preferences.avoidedEdgeIDs = []
@@ -172,6 +179,7 @@ final class AppModel {
         case .edge(let id):
             return network.edge(id: id)?.displayName ?? "Unknown stop"
         case .node(let id):
+            if let landmark = network.landmark(at: id) { return landmark.name }
             let starting = network.outgoingEdges(from: id).map { network.edges[$0] }
             if let named = starting.first(where: { $0.kind != .link && $0.kind != .bus && $0.isNamed }) {
                 return "At \(named.displayName)"
@@ -192,6 +200,17 @@ final class AppModel {
         guard let network else { return }
         let coords = ids.compactMap { network.edge(id: $0) }.flatMap(\.geometry)
         if let bounds = BoundingBox(covering: coords) { focus = FocusRequest(bounds: bounds) }
+    }
+
+    /// Shows a place with the lifts around it (at least ~1.5 km across), including where the route reaches it.
+    func focus(on place: Place) {
+        let reached = network?.nodes[place.node] ?? place.coordinate
+        let points = [place.coordinate, reached]
+        guard let box = BoundingBox(covering: points) else { return }
+        focus = FocusRequest(bounds: BoundingBox(
+            southWest: Coordinate(latitude: box.southWest.latitude - 0.006, longitude: box.southWest.longitude - 0.01),
+            northEast: Coordinate(latitude: box.northEast.latitude + 0.006, longitude: box.northEast.longitude + 0.01)
+        ))
     }
 
     // MARK: Saved routes
@@ -246,6 +265,7 @@ final class AppModel {
         editingRouteID = nil
         importedName = tour.name
         selectedEdgeID = nil
+        selectedPlaceID = nil
         if let coords = plannedRoute?.coordinates, let bounds = BoundingBox(covering: coords) {
             focus = FocusRequest(bounds: bounds)
         }

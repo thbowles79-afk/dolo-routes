@@ -15,6 +15,8 @@ enum PisteColors {
     static let bus = UIColor(red: 0.06, green: 0.48, blue: 0.45, alpha: 1)
     static let route = UIColor(red: 0.55, green: 0.20, blue: 0.95, alpha: 1)
     static let current = UIColor(red: 1.0, green: 0.78, blue: 0.0, alpha: 1)
+    /// Brown, like Italian signs for huts, passes and villages.
+    static let place = UIColor(red: 0.48, green: 0.29, blue: 0.14, alpha: 1)
 
     /// (attribute value, color) pairs for the map layers; "unknown" = no difficulty tag.
     static let byDifficulty: [(String, UIColor)] = [
@@ -61,6 +63,31 @@ extension EdgeKind {
         case .link: "figure.walk"
         case .bus: "bus.fill"
         }
+    }
+}
+
+extension Place.Kind {
+    var symbol: String {
+        switch self {
+        case .village: "building.2.fill"
+        case .pass: "mountain.2.fill"
+        case .hut: "house.lodge.fill"
+        }
+    }
+}
+
+/// Brown badge for a village, pass or hut, the same shape as `StepIcon`.
+struct PlaceIcon: View {
+    let kind: Place.Kind
+    var size: CGFloat = 34
+
+    var body: some View {
+        Image(systemName: kind.symbol)
+            .font(.system(size: size * 0.42, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Color(uiColor: PisteColors.place), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 

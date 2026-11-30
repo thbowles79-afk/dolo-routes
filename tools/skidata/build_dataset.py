@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from skidata import buses, osm, tours  # noqa: E402
+from skidata import buses, osm, places, tours  # noqa: E402
 from skidata.export import to_dataset, write_json  # noqa: E402
 from skidata.graph import build_network, quality_report  # noqa: E402
 from skidata.regions import build_regions  # noqa: E402
@@ -51,6 +51,7 @@ def main(argv: list[str] | None = None) -> int:
             args.save_raw.write_text(json.dumps(raw), encoding="utf-8")
 
     data = osm.parse_overpass(raw)
+    places.attach(data)
     net = build_network(data)
     regions = build_regions(net)
     stats = quality_report(net)
@@ -71,7 +72,9 @@ def main(argv: list[str] | None = None) -> int:
         except tours.TourError as err:
             print(f"WARNING: {err}; tour left out (the classic-route checks will fail)", file=sys.stderr)
 
-    write_json(to_dataset(net, regions, bbox, stats, tours=ready_made), args.out, pretty=args.pretty)
+    searchable = places.export(net, data.places)
+    stats["places"] = len(searchable)
+    write_json(to_dataset(net, regions, bbox, stats, tours=ready_made, places=searchable), args.out, pretty=args.pretty)
     size_mb = args.out.stat().st_size / 1_000_000
     print(f"Wrote {args.out} ({size_mb:.1f} MB, {len(net.edges)} edges, {len(regions)} offline regions)", file=sys.stderr)
     return 0

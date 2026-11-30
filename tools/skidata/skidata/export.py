@@ -23,7 +23,7 @@ def _r(v: float) -> float:
 
 def to_dataset(
     net: Network, regions: list[Region], bbox: BBox, stats: dict, generated_at: datetime | None = None,
-    tours: list[dict] | None = None,
+    tours: list[dict] | None = None, places: list[dict] | None = None,
 ) -> dict:
     ts = (generated_at or datetime.now(timezone.utc)).replace(microsecond=0)
     edges = []
@@ -66,6 +66,8 @@ def to_dataset(
     }
     if tours:
         dataset["tours"] = tours  # ready-made tours (tours.py); apps that don't know them ignore the key
+    if places:
+        dataset["places"] = places  # villages, passes and huts to search for (places.py); optional like tours
     return dataset
 
 

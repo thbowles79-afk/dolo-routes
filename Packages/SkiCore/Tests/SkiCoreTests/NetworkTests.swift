@@ -8,9 +8,10 @@ struct NetworkTests {
         let net = Fixtures.network
         #expect(net.edges.filter { $0.kind == .lift && !$0.isDescent }.count == 3)
         #expect(net.edges.filter { $0.isDescent }.map(\.id) == ["l100-down"])
-        #expect(net.edges.filter { $0.kind == .run }.count == 6)
+        // Panorama is split where the Baita Testa hut sits (node 41), so it is 2 edges.
+        #expect(net.edges.filter { $0.kind == .run }.count == 7)
         #expect(net.edges.filter { $0.kind == .link }.count == 15)
-        #expect(net.nodes.count == 16)
+        #expect(net.nodes.count == 17)
         #expect(net.dataVersion == "20260101T000000Z")
         #expect(net.attribution.contains("OpenStreetMap"))
 
@@ -89,6 +90,44 @@ struct NetworkTests {
         let valleyRun = net.search("valley run").first
         #expect(valleyRun?.kind == .run)
         #expect(valleyRun?.subtitle.hasPrefix("Red") == true)
+    }
+
+    @Test func decodesPlaces() throws {
+        let net = Fixtures.network
+        #expect(net.places.map(\.name) == ["Testdorf", "Testjoch", "Baita Testa", "Gipfelstube"])
+        #expect(net.places.map(\.kind) == [.village, .pass, .hut, .hut])
+        let hut = try #require(net.place(id: "n502"))
+        #expect(hut.node == 41 && hut.area == "Testberg" && hut.aliases == ["Testahütte"])
+        // Huts and passes name the stop at their node; villages don't (their lift does).
+        #expect(net.landmark(at: 41)?.name == "Baita Testa")
+        #expect(net.landmark(at: 1) == nil)
+        let village = try #require(net.place(id: "n500"))
+        let pass = try #require(net.place(id: "n501"))
+        #expect(net.subtitle(for: village) == "Village · lifts at Valley Gondola")
+        #expect(net.subtitle(for: pass) == "Mountain pass · Testberg")
+        #expect(net.subtitle(for: hut) == "Hut · Testberg")
+    }
+
+    @Test func placesOffTheNetworkOrMalformedAreSkipped() throws {
+        var raw = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: Fixtures.url("testberg"))) as? [String: Any])
+        var places = try #require(raw["places"] as? [[String: Any]])
+        places.append(["id": "n9", "name": "Nowhere", "kind": "hut", "lon": 1.0, "lat": 2.0, "node": 999])
+        places.append(["id": "n8", "kind": "castle"])
+        raw["places"] = places
+        #expect(try SkiNetwork.decode(JSONSerialization.data(withJSONObject: raw)).places.count == 4)
+        raw.removeValue(forKey: "places")
+        #expect(try SkiNetwork.decode(JSONSerialization.data(withJSONObject: raw)).places.isEmpty)
+    }
+
+    @Test func searchFindsPlacesByAnyName() throws {
+        let net = Fixtures.network
+        #expect(net.searchAll("testahutte").map(\.title) == ["Baita Testa"])  // German name, no umlaut
+        #expect(net.searchAll("paese di").map(\.title) == ["Testdorf"])
+        // Name matches beat area matches: places named "Test…" come before every lift and run in Testberg.
+        #expect(net.searchAll("test").prefix(3).map(\.title) == ["Testdorf", "Testjoch", "Baita Testa"])
+        let panorama = try #require(net.search("PANO").first)
+        #expect(net.searchAll("PANO").first == .feature(panorama))
+        #expect(net.search("testa").isEmpty)  // plain search stays lifts and runs
     }
 
     @Test func displayNames() {

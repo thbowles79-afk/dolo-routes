@@ -7,6 +7,7 @@ import { plan, routeCoordinates, shortestPath } from './planner';
 import { decodeRouteLink, encodeRouteLink, linkFromHash } from './routeLink';
 import { shareText } from './steps';
 import { prefsForTour } from './tours';
+import { isPlaceResult, placeSubtitle } from './network';
 import type { RoutePreferences, Waypoint } from './types';
 import { DEFAULT_PREFERENCES } from './types';
 
@@ -26,9 +27,10 @@ describe('dataset', () => {
   it('decodes pipeline output', () => {
     expect(net.edges.filter((e) => e.kind === 'lift' && !e.descent)).toHaveLength(3);
     expect(net.edges.filter((e) => e.kind === 'lift' && e.descent).map((e) => e.id)).toEqual(['l100-down']);
-    expect(net.edges.filter((e) => e.kind === 'run')).toHaveLength(6);
+    // Panorama is split where the Baita Testa hut sits (node 41), so it is 2 edges.
+    expect(net.edges.filter((e) => e.kind === 'run')).toHaveLength(7);
     expect(net.edges.filter((e) => e.kind === 'link')).toHaveLength(15);
-    expect(net.nodes.size).toBe(16);
+    expect(net.nodes.size).toBe(17);
     expect(net.edge('l100')).toMatchObject({ liftType: 'gondola', durationS: 360, area: 'Testberg', from: 1, to: 2 });
     expect(net.edge('r102:10-12')?.name).toBe('Black Wall');
     expect(net.regions.map((r) => r.name)).toEqual(['Testberg']);
@@ -48,6 +50,46 @@ describe('dataset', () => {
         prefs: { maxDifficulty: 'intermediate' },
       },
     ]);
+  });
+
+  it('decodes villages, passes and huts', () => {
+    expect(net.places.map((p) => [p.name, p.kind, p.node])).toEqual([
+      ['Testdorf', 'village', 1],
+      ['Testjoch', 'pass', 52],
+      ['Baita Testa', 'hut', 41],
+      ['Gipfelstube', 'hut', 60],
+    ]);
+    expect(net.place('n502')).toMatchObject({ name: 'Baita Testa', aliases: ['Testahütte'], area: 'Testberg' });
+    // Huts and passes name the stop at their node; villages don't (their lift does).
+    expect(net.landmarkAt(41)?.name).toBe('Baita Testa');
+    expect(net.landmarkAt(1)).toBeUndefined();
+    expect(placeSubtitle(net, net.place('n500')!)).toBe('Village · lifts at Valley Gondola');
+    expect(placeSubtitle(net, net.place('n501')!)).toBe('Mountain pass · Testberg');
+  });
+
+  it('skips malformed places and places off the network', () => {
+    const raw = fixture('testberg.json');
+    raw.places = [...raw.places, { id: 'n9', name: 'Nowhere', kind: 'hut', lon: 1, lat: 2, node: 999 }, { id: 'n8', kind: 'hut' }];
+    expect(SkiNetwork.fromJSON(raw).places).toHaveLength(4);
+    delete raw.places;
+    expect(SkiNetwork.fromJSON(raw).places).toEqual([]);
+  });
+
+  it('searches places by any of their names, without accents', () => {
+    const hits = net.search('testahutte');
+    expect(hits.map((r) => r.title)).toEqual(['Baita Testa']);
+    const hut = hits[0]!;
+    expect(isPlaceResult(hut) && hut.place.node).toBe(41);
+    expect(hut.subtitle).toBe('Hut · Testberg');
+    expect(net.search('paese di').map((r) => r.title)).toEqual(['Testdorf']);
+    // Name matches beat area matches: places named "Test…" come before every lift and run in Testberg.
+    expect(net.search('test').slice(0, 3).map((r) => r.title)).toEqual(['Testdorf', 'Testjoch', 'Baita Testa']);
+  });
+
+  it('plans to a hut half-way down a run', () => {
+    const route = mustPlan([{ edge: 'l100' }, { node: 41 }]);
+    expect(route.edgeIDs).toEqual(['l100', 'x2-40', 'r103:40-41']);
+    expect(route.steps.map((s) => s.title)).toEqual(['Valley Gondola', 'Panorama']);
   });
 
   it('keeps ski buses out of search', () => {

@@ -46,6 +46,11 @@
    "lat": 46.5079
   },
   {
+   "id": 41,
+   "lon": 11.8118,
+   "lat": 46.5083
+  },
+  {
    "id": 42,
    "lon": 11.8129,
    "lat": 46.5085
@@ -233,16 +238,33 @@
    "area": "Testberg"
   },
   {
-   "id": "r103:40-42",
+   "id": "r103:40-41",
    "kind": "run",
    "from": 40,
-   "to": 42,
-   "lengthM": 203.1,
+   "to": 41,
+   "lengthM": 116.0,
    "geometry": [
     [
      11.8104,
      46.5079
     ],
+    [
+     11.8118,
+     46.5083
+    ]
+   ],
+   "name": "Panorama",
+   "difficulty": "intermediate",
+   "osmId": 103,
+   "area": "Testberg"
+  },
+  {
+   "id": "r103:41-42",
+   "kind": "run",
+   "from": 41,
+   "to": 42,
+   "lengthM": 87.1,
+   "geometry": [
     [
      11.8118,
      46.5083
@@ -648,14 +670,14 @@
  ],
  "stats": {
   "lifts": 3,
-  "runEdges": 6,
+  "runEdges": 7,
   "linkEdges": 15,
   "repairLinks": 0,
-  "nodes": 16,
+  "nodes": 17,
   "runKm": 6.5,
   "liftsInLoops": 3,
   "liftsInLoopsShare": 1.0,
-  "largestComponentNodes": 12,
+  "largestComponentNodes": 13,
   "busEdges": 2
  },
  "tours": [
@@ -677,6 +699,50 @@
    "prefs": {
     "maxDifficulty": "intermediate"
    }
+  }
+ ],
+ "places": [
+  {
+   "id": "n500",
+   "name": "Testdorf",
+   "kind": "village",
+   "lon": 11.799,
+   "lat": 46.499,
+   "node": 1,
+   "area": "Testberg",
+   "aliases": [
+    "Paese di Prova"
+   ]
+  },
+  {
+   "id": "n501",
+   "name": "Testjoch",
+   "kind": "pass",
+   "lon": 11.8135,
+   "lat": 46.509,
+   "node": 52,
+   "area": "Testberg"
+  },
+  {
+   "id": "n502",
+   "name": "Baita Testa",
+   "kind": "hut",
+   "lon": 11.8119,
+   "lat": 46.5085,
+   "node": 41,
+   "area": "Testberg",
+   "aliases": [
+    "Testahütte"
+   ]
+  },
+  {
+   "id": "w112",
+   "name": "Gipfelstube",
+   "kind": "hut",
+   "lon": 11.82018,
+   "lat": 46.51518,
+   "node": 60,
+   "area": "Testberg"
   }
  ]
 }

@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT))
 
 import fixtures  # noqa: E402
 from build_dataset import DOLOMITES_BBOX, main as build_main  # noqa: E402
-from skidata import buses, osm, tours  # noqa: E402
+from skidata import buses, osm, places, tours  # noqa: E402
 from skidata.geo import haversine_m, tile_count  # noqa: E402
 from skidata.graph import Edge, Network, build_network, quality_report  # noqa: E402
 from skidata.regions import MAX_TILES, build_regions  # noqa: E402
@@ -419,3 +419,67 @@ def test_classic_route_still_works(dolomites, shipped_tours, tour):
         leg = plan(dolomites, [a, b], prefs)
         leg_min = route_seconds(dolomites, leg, prefs) / 60 if leg else float("inf")
         assert leg_min <= tour["check"]["maxLegMinutes"], f"{tour['name']}: stop {i} to {i + 1} takes {leg_min:.0f} min"
+
+
+# --- places: villages, passes and huts ------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def placed():
+    data = osm.parse_overpass(fixtures.overpass_fixture())
+    places.attach(data)
+    net = build_network(data)
+    return net, {p["name"]: p for p in places.export(net, data.places)}
+
+
+def test_parse_reads_villages_passes_and_huts():
+    parsed = {p.name: p for p in osm.parse_overpass(fixtures.overpass_fixture()).places}
+    assert parsed["Testdorf"].kind == "village" and parsed["Testdorf"].aliases == ["Paese di Prova"]
+    assert parsed["Testjoch"].kind == "pass"
+    assert parsed["Baita Testa"].kind == "hut" and parsed["Baita Testa"].tag == "alpine_hut"
+    assert parsed["Baita Testa"].aliases == ["Testahütte"]
+    gipfel = parsed["Gipfelstube"]  # a building: its centre counts
+    assert gipfel.id == "w112" and (gipfel.lon, gipfel.lat) == pytest.approx((11.82018, 46.51518), abs=1e-5)
+    assert gipfel.tag == "restaurant"
+
+
+def test_only_huts_on_the_pistes_are_kept(placed):
+    _, by_name = placed
+    assert list(by_name) == ["Testdorf", "Testjoch", "Baita Testa", "Gipfelstube"]  # kind, then name
+    # Left out: the pizzeria in the village centre, the restaurant nowhere near a piste, the second Baita Testa.
+
+
+def test_places_are_reached_at_a_lift_station_or_run(placed):
+    net, by_name = placed
+    assert by_name["Testdorf"]["node"] == 1  # the valley station
+    assert by_name["Testjoch"]["node"] == 52
+    assert by_name["Gipfelstube"]["node"] == 60
+    assert by_name["Baita Testa"]["area"] == "Testberg"
+    assert all(p["node"] in net.nodes for p in by_name.values())
+
+
+def test_a_hut_half_way_down_a_run_splits_it_so_you_can_ski_to_it(placed):
+    net, by_name = placed
+    assert {"r103:40-41", "r103:41-42"} <= set(ids(net))
+    route = plan(net, [{"edge": "l100"}, {"node": by_name["Baita Testa"]["node"]}], Preferences())
+    assert [net.edges[i].id for i in route] == ["l100", "x2-40", "r103:40-41"]
+    # Splitting doesn't change the time of a route that skis straight past the hut.
+    plain = build_network(osm.parse_overpass(fixtures.overpass_fixture()))
+    wps = [{"edge": "l100"}, {"edge": "l104"}]
+    assert route_seconds(net, plan(net, wps, Preferences()), Preferences()) == pytest.approx(
+        route_seconds(plain, plan(plain, wps, Preferences()), Preferences()), abs=0.01)
+
+
+def test_a_village_without_a_lift_nearby_is_left_out():
+    raw = fixtures.overpass_fixture()
+    raw["elements"] += [
+        fixtures.node(600, (11.75, 46.45), {"place": "village", "name": "Fernau"}),
+        # A hamlet 1 km from the valley station is too far; one next to it counts.
+        fixtures.node(601, (11.7870, 46.5000), {"place": "hamlet", "name": "Weiler"}),
+        fixtures.node(602, (11.8010, 46.4995), {"place": "hamlet", "name": "Talstation"}),
+    ]
+    data = osm.parse_overpass(raw)
+    places.attach(data)
+    kept = {p.name for p in data.places}
+    assert "Fernau" not in kept and "Weiler" not in kept
+    assert "Talstation" in kept

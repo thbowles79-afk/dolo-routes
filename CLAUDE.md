@@ -52,6 +52,11 @@ them step by step on the mountain. Private app shipped to the owner and friends 
   when no route is planned and load one with `prefsForTour` / `RoutePreferences.applying` (raise limits, never lower).
   `test_classic_route_still_works` plans every tour on the real data; the monthly refresh runs the tests before it commits,
   so a broken classic route keeps the old data. Add a tour there when you fix a reported routing bug.
+- **Places** (villages, passes, huts): from the same Overpass query. `places.attach` keeps huts within 150 m of a run or
+  lift (restaurants also ≥ 500 m from a village centre) and gives each place a `node` (huts/passes: nearest lift station
+  or run vertex; villages: a lift's valley station); `build_network` splits runs there. Exported as the optional
+  `places` key (no schema bump). Search ranks them with lifts and runs (`searchAll` in Swift, `search` in TS); a hut or
+  pass names a stop at its node (`landmarkAt` / `landmark(at:)`), a village never does.
 - Test fixtures (`Packages/SkiCore/Tests/SkiCoreTests/Fixtures/`) are pipeline output: regenerate, don't hand-edit.
 
 ## Rules

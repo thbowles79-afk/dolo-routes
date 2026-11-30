@@ -79,6 +79,23 @@ export interface Tour {
   prefs: { maxDifficulty?: DifficultyLimit; useSkiBuses?: boolean };
 }
 
+export type PlaceKind = 'village' | 'pass' | 'hut';
+
+/** A village, mountain pass or hut (rifugio, mountain restaurant) from the dataset's optional `places` key.
+ * `node` is where a route reaches it: a lift's valley station for villages, the nearest lift station or
+ * run point for passes and huts. */
+export interface Place {
+  id: string;
+  name: string;
+  kind: PlaceKind;
+  lon: number;
+  lat: number;
+  node: number;
+  area?: string;
+  /** Names in other languages (German, Italian, Ladin), for search. */
+  aliases?: string[];
+}
+
 export const DEFAULT_PREFERENCES: RoutePreferences = {
   maxDifficulty: 'intermediate',
   ability: 'average',

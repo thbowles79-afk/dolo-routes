@@ -36,10 +36,13 @@ const C = {
   route: '#7b2fe3',
   select: '#ffc800',
   bus: '#0f7a74',
+  place: '#7a4a24',
 };
 
 const RUN_LAYERS = ['dolo-runs', 'dolo-runs-freeride'];
 const TAPPABLE = [...RUN_LAYERS, 'dolo-runs-casing', 'dolo-lifts', 'dolo-lifts-casing'];
+const PLACE_LAYERS = ['dolo-places', 'dolo-place-labels'];
+const PLACES_MIN_ZOOM = 11.5;
 
 export interface FocusRequest {
   id: number;
@@ -53,12 +56,15 @@ interface Props {
   highlight: LonLat[];
   stops: LonLat[];
   selectedEdgeId: string | null;
+  /** A village, pass or hut picked in search or on the map: ringed in yellow. */
+  selectedPlaceId: string | null;
   avoidedEdgeIds: string[];
   /** Draw the ski bus lines (only while "Use ski buses" is on). */
   showBuses: boolean;
   focus: FocusRequest | null;
   padding: { top: number; bottom: number; left: number; right: number };
   onSelectEdge: (id: string) => void;
+  onSelectPlace: (id: string) => void;
   onClearSelection: () => void;
 }
 
@@ -101,6 +107,18 @@ function networkGeoJSON(net: SkiNetwork): GeoJSON.FeatureCollection {
   };
 }
 
+/** Huts and passes as points (villages are on the base map already), plus the selected place of any kind. */
+function placesGeoJSON(net: SkiNetwork): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: net.places.map((p) => ({
+      type: 'Feature',
+      properties: { id: p.id, kind: p.kind, label: p.name },
+      geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
+    })),
+  };
+}
+
 const emptyLine = (coords: LonLat[]): GeoJSON.FeatureCollection => ({
   type: 'FeatureCollection',
   features: coords.length >= 2 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } }] : [],
@@ -120,6 +138,7 @@ function installLayers(map: MapLibreMap, net: SkiNetwork, hasGlyphs: boolean) {
   map.addSource('dolo-route', { type: 'geojson', data: emptyLine([]) });
   map.addSource('dolo-step', { type: 'geojson', data: emptyLine([]) });
   map.addSource('dolo-stops', { type: 'geojson', data: stopPoints([]) });
+  map.addSource('dolo-places', { type: 'geojson', data: placesGeoJSON(net) });
 
   const isRun: FilterSpecification = ['==', ['get', 'kind'], 'run'];
   const isLift: FilterSpecification = ['==', ['get', 'kind'], 'lift'];
@@ -185,6 +204,31 @@ function installLayers(map: MapLibreMap, net: SkiNetwork, hasGlyphs: boolean) {
       paint: { 'text-color': '#1c2433', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
     });
   }
+  // Huts and passes: small brown dots from zoom 11.5, named from 13. The selected place (any kind) gets a yellow ring.
+  const notVillage: FilterSpecification = ['!=', ['get', 'kind'], 'village'];
+  map.addLayer({
+    id: 'dolo-place-selected', type: 'circle', source: 'dolo-places', filter: idFilter(null),
+    paint: { 'circle-radius': 11, 'circle-color': C.select, 'circle-opacity': 0.9 },
+  });
+  map.addLayer({
+    id: 'dolo-places', type: 'circle', source: 'dolo-places', minzoom: PLACES_MIN_ZOOM, filter: notVillage,
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], PLACES_MIN_ZOOM, 3.5, 15, 6.5],
+      'circle-color': C.place,
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 1.5,
+    },
+  });
+  if (hasGlyphs) {
+    map.addLayer({
+      id: 'dolo-place-labels', type: 'symbol', source: 'dolo-places', minzoom: 13, filter: notVillage,
+      layout: {
+        'text-field': ['get', 'label'], 'text-font': LABEL_FONT, 'text-size': 11.5,
+        'text-anchor': 'top', 'text-offset': [0, 0.7], 'text-optional': true,
+      },
+      paint: { 'text-color': C.place, 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+    });
+  }
   map.addLayer({
     id: 'dolo-stops', type: 'circle', source: 'dolo-stops',
     paint: { 'circle-radius': 11, 'circle-color': C.route, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 },
@@ -242,6 +286,11 @@ export function SkiMap(props: Props) {
       });
       m.on('click', (e: MapMouseEvent) => {
         const p = e.point;
+        // A hut or pass under the finger wins over the run it sits on.
+        const placeLayers = PLACE_LAYERS.filter((id) => m.getLayer(id));
+        const place = m.queryRenderedFeatures([[p.x - 10, p.y - 10], [p.x + 10, p.y + 10]], { layers: placeLayers })[0];
+        const placeId = place?.properties?.id as string | undefined;
+        if (placeId) return propsRef.current.onSelectPlace(placeId);
         const layers = TAPPABLE.filter((id) => m.getLayer(id));
         const features = m.queryRenderedFeatures([[p.x - 14, p.y - 14], [p.x + 14, p.y + 14]], { layers });
         const here: LonLat = [e.lngLat.lng, e.lngLat.lat];
@@ -255,7 +304,7 @@ export function SkiMap(props: Props) {
         if (best) propsRef.current.onSelectEdge(best.id);
         else propsRef.current.onClearSelection();
       });
-      for (const id of TAPPABLE) {
+      for (const id of [...TAPPABLE, ...PLACE_LAYERS]) {
         m.on('mouseenter', id, () => (m.getCanvas().style.cursor = 'pointer'));
         m.on('mouseleave', id, () => (m.getCanvas().style.cursor = ''));
       }
@@ -268,7 +317,7 @@ export function SkiMap(props: Props) {
     };
   }, [network]);
 
-  const { route, highlight, stops, selectedEdgeId, avoidedEdgeIds, showBuses, focus, padding } = props;
+  const { route, highlight, stops, selectedEdgeId, selectedPlaceId, avoidedEdgeIds, showBuses, focus, padding } = props;
 
   useEffect(() => {
     const map = mapRef.current;
@@ -297,6 +346,12 @@ export function SkiMap(props: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
+    map.setFilter('dolo-place-selected', idFilter(selectedPlaceId));
+  }, [ready, selectedPlaceId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
     map.setFilter('dolo-avoided', idsFilter(avoidedEdgeIds));
   }, [ready, avoidedEdgeIds]);
 
@@ -317,11 +372,11 @@ export function SkiMap(props: Props) {
 
   return (
     <>
-      <div ref={container} className="map" role="region" aria-label="Ski map: tap a lift or run to select it" />
+      <div ref={container} className="map" role="region" aria-label="Ski map: tap a lift, run or hut to select it" />
       {failed && (
         <div className="map-fallback">
           <p>
-            This browser can't draw the map ({failed}). You can still search for lifts and runs and plan a route.
+            This browser can't draw the map ({failed}). You can still search for lifts, runs and places and plan a route.
           </p>
         </div>
       )}

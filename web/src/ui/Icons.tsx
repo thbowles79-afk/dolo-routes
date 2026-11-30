@@ -53,6 +53,33 @@ export const IconBus = (p: P) => (
   </svg>
 );
 
+/** A rifugio: pitched roof over a cabin. */
+export const IconHut = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3 11.5L12 4l9 7.5" />
+    <path d="M5.5 10v10h13V10" />
+    <path d="M10 20v-5h4v5" />
+  </svg>
+);
+
+/** A pass: the saddle between two peaks. */
+export const IconPass = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2 20l6-13 4 7 2-3 8 9" />
+    <path d="M10.6 11.6l1.4 2.4 1.4-2.1" />
+  </svg>
+);
+
+/** A village: houses and a church spire. */
+export const IconVillage = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3 20v-7l4-3 4 3v7" />
+    <path d="M11 20V9l3.5-5L18 9v11" />
+    <path d="M14.5 4V2" />
+    <path d="M2 20h20" />
+  </svg>
+);
+
 export const IconSearch = (p: P) => (
   <svg {...base(p)}>
     <circle cx="11" cy="11" r="6.5" />

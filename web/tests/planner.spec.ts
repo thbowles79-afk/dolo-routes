@@ -5,8 +5,8 @@ import { resolve } from 'node:path';
 // Runs against the demo resort (Testberg) that every build includes.
 
 async function pick(page: Page, query: string, button: 'Start here' | 'Add stop') {
-  await page.getByRole('button', { name: 'Find a lift or run' }).click();
-  await page.getByLabel('Lift or run name or number').fill(query);
+  await page.getByRole('button', { name: 'Find a lift, run or place' }).click();
+  await page.getByLabel('Lift, run, village, pass or hut').fill(query);
   await page.getByRole('button', { name: new RegExp(`^${query}`) }).first().click();
   await page.getByRole('region', { name: `Selected: ${query}` }).getByRole('button', { name: button }).click();
 }
@@ -163,6 +163,41 @@ test('loads a ready-made tour as an editable route', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Move stop 3 up' })).toBeVisible();
   await expect(tours).toHaveCount(0);
   await shot(page, '8-tour');
+});
+
+test('finds a hut and plans a lunch stop there', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByText(/Demo data/)).toBeVisible();
+  await page.waitForFunction(() => {
+    const w = window as unknown as { __dolo?: { map: { getLayer(id: string): unknown; loaded(): boolean } } };
+    return Boolean(w.__dolo?.map.getLayer('dolo-places')) && w.__dolo!.map.loaded();
+  });
+  await pick(page, 'Valley Gondola', 'Start here');
+  // The hut's German name finds it too.
+  await page.getByRole('button', { name: 'Find a lift, run or place' }).click();
+  await page.getByLabel('Lift, run, village, pass or hut').fill('testahütte');
+  await shot(page, '9-search');
+  await page.getByRole('button', { name: /^Baita Testa/ }).click();
+  const card = page.getByRole('region', { name: 'Selected: Baita Testa' });
+  await expect(card.getByText('Hut · Testberg')).toBeVisible();
+  await card.getByRole('button', { name: 'Add stop' }).click();
+
+  await expect(page.getByRole('region', { name: 'From Valley Gondola' }).getByText('Baita Testa')).toBeVisible();
+  const steps = page.getByRole('list', { name: 'Steps' });
+  await expect(steps.getByText('Ride Valley Gondola (gondola)')).toBeVisible();
+  await expect(steps.getByText('Ski Panorama (red)')).toBeVisible();
+
+  // Huts are on the map too: tapping one selects it.
+  const point = await page.evaluate(() => {
+    const w = window as unknown as { __dolo: { map: { project(c: [number, number]): { x: number; y: number }; jumpTo(o: object): void } } };
+    w.__dolo.map.jumpTo({ center: [11.8201, 46.5150], zoom: 15.5 });
+    return w.__dolo.map.project([11.82018, 46.51518]);
+  });
+  await page.waitForTimeout(800);
+  const box = (await page.locator('.map').boundingBox())!;
+  await page.mouse.click(box.x + point.x, box.y + point.y);
+  await expect(page.getByRole('region', { name: 'Selected: Gipfelstube' })).toBeVisible();
+  await shot(page, '9-hut');
 });
 
 test('keeps working offline after the first visit', async ({ page, context, browserName }) => {

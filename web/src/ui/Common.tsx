@@ -1,11 +1,15 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import type { Difficulty, StepKind } from '../core/types';
-import { IconBus, IconClose, IconLift, IconSki, IconWalk } from './Icons';
+import type { Difficulty, PlaceKind, StepKind } from '../core/types';
+import { IconBus, IconClose, IconHut, IconLift, IconPass, IconSki, IconVillage, IconWalk } from './Icons';
 
-/** Trail-sign plate: piste color for runs, slate for lifts, teal for ski buses, outlined for walks. */
-export function Plate({ kind, difficulty, number }: { kind: StepKind; difficulty?: Difficulty | undefined; number?: number }) {
-  const cls = kind === 'run' ? `plate plate-${difficulty ?? 'unknown'}` : `plate plate-${kind}`;
-  const Icon = kind === 'lift' ? IconLift : kind === 'run' ? IconSki : kind === 'bus' ? IconBus : IconWalk;
+const ICONS = { lift: IconLift, run: IconSki, bus: IconBus, transfer: IconWalk, hut: IconHut, pass: IconPass, village: IconVillage };
+
+/** Trail-sign plate: piste color for runs, slate for lifts, teal for ski buses, outlined for walks, and the brown
+ * of Italian tourist signs for villages, passes and huts. */
+export function Plate({ kind, difficulty, number }: { kind: StepKind | PlaceKind; difficulty?: Difficulty | undefined; number?: number }) {
+  const place = kind === 'hut' || kind === 'pass' || kind === 'village';
+  const cls = kind === 'run' ? `plate plate-${difficulty ?? 'unknown'}` : place ? `plate plate-place` : `plate plate-${kind}`;
+  const Icon = ICONS[kind];
   return (
     <span className={cls} aria-hidden="true">
       <Icon />

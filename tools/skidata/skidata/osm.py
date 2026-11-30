@@ -1,4 +1,4 @@
-"""Fetch and parse OpenStreetMap ski data (lifts, downhill pistes, ski areas) via Overpass."""
+"""Fetch and parse OpenStreetMap ski data (lifts, downhill pistes, ski areas, places to search for) via Overpass."""
 
 from __future__ import annotations
 
@@ -52,6 +52,19 @@ class Area:
 
 
 @dataclass
+class Place:
+    """Something to search for: a village, a mountain pass, or a hut or restaurant (kept only near the pistes)."""
+    id: str  # "n123" or "w456"
+    name: str
+    kind: str  # "village" | "pass" | "hut"
+    lon: float
+    lat: float
+    aliases: list[str] = field(default_factory=list)  # other-language names, for search
+    tag: str = ""  # the OSM value it came from: town, village, hamlet, pass, alpine_hut, restaurant, bar, cafe
+    node: int | None = None  # OSM node of the lift station or run vertex it is reached by (places.attach)
+
+
+@dataclass
 class OsmSkiData:
     lifts: list[Way] = field(default_factory=list)
     runs: list[Way] = field(default_factory=list)
@@ -60,6 +73,7 @@ class OsmSkiData:
     # Runs without a oneway tag that an ordered piste route skis against the drawing direction
     # (see _runs_skied_backwards); the graph adds them in both directions.
     two_way_runs: set[int] = field(default_factory=set)
+    places: list[Place] = field(default_factory=list)
 
 
 def overpass_query(bbox: BBox, timeout_s: int = 300) -> str:
@@ -75,6 +89,10 @@ def overpass_query(bbox: BBox, timeout_s: int = 300) -> str:
   relation["piste:type"="downhill"]({b});
   way["landuse"="winter_sports"]({b});
   relation["landuse"="winter_sports"]({b});
+  node["place"~"^(town|village|hamlet)$"]["name"]({b});
+  node["mountain_pass"="yes"]["name"]({b});
+  nwr["tourism"="alpine_hut"]["name"]({b});
+  nwr["amenity"~"^(restaurant|bar|cafe)$"]["name"]({b});
 );
 out body geom;
 """.strip()
@@ -148,6 +166,9 @@ def parse_overpass(data: dict[str, Any]) -> OsmSkiData:
     for el in data.get("elements", []):
         tags: dict[str, str] = el.get("tags") or {}
         typ = el.get("type")
+        place = _place(el, tags)
+        if place is not None:
+            out.places.append(place)
         if typ == "way":
             parsed = _way_geometry(el)
             if parsed is None:
@@ -253,6 +274,44 @@ def _runs_skied_backwards(relations: list[dict[str, Any]], ways_by_id: dict[int,
             ):
                 found.add(way.id)
     return found
+
+
+_NAME_KEYS = ("name:en", "name:de", "name:it", "name:lld")
+
+
+def _place(el: dict[str, Any], tags: dict[str, str]) -> Place | None:
+    """A village, pass or hut from a node or a (building) way; None for anything else."""
+    name = tags.get("name")
+    if not name or _is_inactive(tags):
+        return None
+    if tags.get("place") in ("town", "village", "hamlet") and el.get("type") == "node":
+        kind, tag = "village", tags["place"]
+    elif tags.get("mountain_pass") == "yes" and el.get("type") == "node":
+        kind, tag = "pass", "pass"
+    elif tags.get("tourism") == "alpine_hut":
+        kind, tag = "hut", "alpine_hut"
+    elif tags.get("amenity") in ("restaurant", "bar", "cafe"):
+        kind, tag = "hut", tags["amenity"]
+    else:
+        return None
+    if el.get("type") == "node":
+        lon, lat = el.get("lon"), el.get("lat")
+    elif el.get("geometry"):
+        geom = el["geometry"]
+        lon = sum(g["lon"] for g in geom) / len(geom)
+        lat = sum(g["lat"] for g in geom) / len(geom)
+    elif el.get("bounds"):
+        b = el["bounds"]
+        lon, lat = (b["minlon"] + b["maxlon"]) / 2, (b["minlat"] + b["maxlat"]) / 2
+    else:
+        return None
+    if lon is None or lat is None:
+        return None
+    aliases = sorted({tags[k] for k in _NAME_KEYS if tags.get(k) and tags[k] != name})
+    return Place(
+        f"{el['type'][0]}{el['id']}", name, kind, round(lon, 6), round(lat, 6), aliases,
+        tag=tag,
+    )
 
 
 # ---------------------------------------------------------------------------
