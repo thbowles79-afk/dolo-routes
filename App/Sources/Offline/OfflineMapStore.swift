@@ -45,13 +45,18 @@ final class OfflineMapStore {
 
     init() {
         let center = NotificationCenter.default
+        // MapLibre posts offline-pack notifications and calls its completion handlers on the main
+        // queue (we also ask for `.main` below), so handing the non-Sendable notification/pack to
+        // the main actor is safe. `nonisolated(unsafe)` tells the compiler we've checked that.
         observers.append(center.addObserver(forName: .MLNOfflinePackProgressChanged, object: nil, queue: .main) { [weak self] note in
+            nonisolated(unsafe) let note = note
             MainActor.assumeIsolated {
                 guard let pack = note.object as? MLNOfflinePack else { return }
                 self?.update(from: pack)
             }
         })
         observers.append(center.addObserver(forName: .MLNOfflinePackError, object: nil, queue: .main) { [weak self] note in
+            nonisolated(unsafe) let note = note
             MainActor.assumeIsolated {
                 guard let self, let pack = note.object as? MLNOfflinePack, let id = Self.regionID(of: pack) else { return }
                 let error = note.userInfo?[MLNOfflinePackUserInfoKey.error] as? NSError
@@ -86,6 +91,7 @@ final class OfflineMapStore {
         )) ?? Data()
         statuses[region.id] = Status(phase: .downloading)
         MLNOfflineStorage.shared.addPack(for: offlineRegion, withContext: context) { [weak self] pack, error in
+            nonisolated(unsafe) let pack = pack
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if let error {
