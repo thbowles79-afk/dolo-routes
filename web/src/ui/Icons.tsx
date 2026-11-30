@@ -43,6 +43,16 @@ export const IconWalk = (p: P) => (
   </svg>
 );
 
+export const IconBus = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="5" y="3.5" width="14" height="14" rx="2.5" />
+    <path d="M5 11h14" />
+    <path d="M8 17.5V20M16 17.5V20" />
+    <circle cx="8.5" cy="14.2" r="0.6" fill="currentColor" />
+    <circle cx="15.5" cy="14.2" r="0.6" fill="currentColor" />
+  </svg>
+);
+
 export const IconSearch = (p: P) => (
   <svg {...base(p)}>
     <circle cx="11" cy="11" r="6.5" />

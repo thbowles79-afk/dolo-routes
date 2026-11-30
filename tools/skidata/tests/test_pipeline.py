@@ -9,11 +9,11 @@ sys.path.insert(0, str(ROOT))
 
 import fixtures  # noqa: E402
 from build_dataset import DOLOMITES_BBOX, main as build_main  # noqa: E402
-from skidata import osm  # noqa: E402
+from skidata import buses, osm  # noqa: E402
 from skidata.geo import haversine_m, tile_count  # noqa: E402
-from skidata.graph import build_network, quality_report  # noqa: E402
+from skidata.graph import Edge, Network, build_network, quality_report  # noqa: E402
 from skidata.regions import MAX_TILES, build_regions  # noqa: E402
-from skidata.routing import Preferences, edge_cost_s, plan  # noqa: E402
+from skidata.routing import Preferences, edge_cost_s, plan, route_seconds  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -170,7 +170,7 @@ def test_build_cli_with_cached_input(tmp_path):
     out = tmp_path / "out.json"
     assert build_main(["--input", str(raw), "--out", str(out), "--min-lifts", "1"]) == 0
     ds = json.loads(out.read_text())
-    assert ds["schema"] == 1
+    assert ds["schema"] == 2
     assert {"nodes", "edges", "regions", "attribution", "dataVersion"} <= ds.keys()
     link = next(e for e in ds["edges"] if e["kind"] == "link")
     assert "name" not in link and "difficulty" not in link  # nulls omitted
@@ -292,3 +292,93 @@ def test_route_relation_adds_the_skied_direction_of_a_backwards_run():
 ])
 def test_route_relation_needs_clear_evidence(case):
     assert "r12:3-4" not in {e.id for e in _ronda(**case).edges}
+
+
+# --- ski buses ------------------------------------------------------------------------
+
+def _testberg_with_buses():
+    net = build_network(osm.parse_overpass(fixtures.overpass_fixture()))
+    buses.add_ski_buses(net, fixtures.TESTBERG_BUSES)
+    return net
+
+
+def test_bus_edges_join_lift_valley_stations():
+    net = _testberg_with_buses()
+    up = ids(net)["bshuttle:valley-upper"]
+    assert (up.kind, up.frm, up.to) == ("bus", 1, 30)  # Valley Gondola bottom -> Upper Chair bottom
+    assert (up.duration_s, up.interval_s) == (360.0, 1200.0)
+    assert (up.from_stop, up.to_stop, up.note) == ("Testberg valley", "Upper Chair", "Free with the ski pass")
+    assert up.coords[0] == net.nodes[1] and up.coords[-1] == net.nodes[30]
+    assert ids(net)["bshuttle:upper-valley"].duration_s == 300.0
+
+
+def test_ski_buses_are_only_used_when_turned_on():
+    up = ids(_testberg_with_buses())["bshuttle:valley-upper"]
+    assert edge_cost_s(up, Preferences()) is None
+    assert edge_cost_s(up, Preferences(use_ski_buses=True)) == pytest.approx(360.0 + 600.0)  # ride + half the interval
+    assert Preferences.from_json({"useSkiBuses": True}).use_ski_buses
+    assert not Preferences.from_json({}).use_ski_buses
+
+
+def test_every_stop_pair_along_a_line_is_one_ride():
+    """Riding through a stop must not add a second wait, so pairs get their own edge."""
+    net = Network(nodes={1: (11.0, 46.0), 2: (11.0, 46.01), 3: (11.0, 46.02), 4: (11.0, 46.03)})
+    net.edges = [Edge(f"l{i}", "lift", n, 4, [net.nodes[n], net.nodes[4]], 100.0, lift_type="chair_lift", osm_id=i)
+                 for i, n in ((10, 1), (11, 2), (12, 3))]
+    config = {"stops": {s: {"name": s.upper(), "liftBottom": osm_id} for s, osm_id in (("a", 10), ("b", 11), ("c", 12))},
+              "lines": [{"id": "x", "name": "X", "intervalMin": 10, "via": {"a>b": [[11.001, 46.005]]},
+                         "directions": [{"stops": ["a", "b", "c"], "minutes": [0, 4, 9]}]}]}
+    assert buses.add_ski_buses(net, config) == 3
+    ac = ids(net)["bx:a-c"]
+    assert ac.duration_s == 540.0
+    assert ac.coords == [(11.0, 46.0), (11.001, 46.005), (11.0, 46.01), (11.0, 46.02)]  # via point kept
+    assert "bx:c-a" not in ids(net)  # one direction only
+
+
+def test_missing_bus_stop_is_skipped_with_a_warning():
+    net = build_network(osm.parse_overpass(fixtures.overpass_fixture()))
+    config = json.loads(json.dumps(fixtures.TESTBERG_BUSES))
+    config["stops"]["upper"]["liftBottom"] = 999999
+    warnings: list[str] = []
+    assert buses.add_ski_buses(net, config, warn=warnings.append) == 0
+    assert warnings and "999999" in warnings[0]
+
+
+# The real data: every curated stop must still exist, and the buses must close the gaps they're for.
+
+def _real_network() -> Network:
+    d = json.loads((fixtures.REPO / "App" / "Resources" / "SkiData" / "dolomites.json").read_text())
+    net = Network(nodes={n["id"]: (n["lon"], n["lat"]) for n in d["nodes"]})
+    net.edges = [Edge(e["id"], e["kind"], e["from"], e["to"], [tuple(c) for c in e["geometry"]], e["lengthM"],
+                      e.get("name"), e.get("ref"), e.get("difficulty"), e.get("liftType"), e.get("durationS"),
+                      e.get("osmId"), e.get("area"), e.get("descent", False), e.get("intervalS"), e.get("note"),
+                      e.get("fromStop"), e.get("toStop")) for e in d["edges"]]
+    return net
+
+
+@pytest.fixture(scope="module")
+def dolomites():
+    return _real_network()
+
+
+def test_curated_ski_bus_stops_exist_in_the_dolomites_dataset(dolomites):
+    config = buses.load()
+    lifts = {e.osm_id for e in dolomites.edges if e.kind == "lift"}
+    assert {s["liftBottom"] for s in config["stops"].values()} <= lifts
+    bus_ids = {e.id for e in dolomites.edges if e.kind == "bus"}
+    for line in config["lines"]:
+        for d in line["directions"]:
+            assert f"b{line['id']}:{d['stops'][0]}-{d['stops'][-1]}" in bus_ids
+
+
+@pytest.mark.parametrize("start, goal, line", [
+    ("l4702282", "l30791793", "bfassa1:"),      # Canazei (Belvedere) -> Vigo (Catinaccio)
+    ("l26780550", "l352383907", "bs34:"),       # Tofana -> Faloria (Cortina)
+    ("l48857426", "l32126810", "barmentarola:"),  # Armentarola -> back up to Lagazuoi
+])
+def test_ski_buses_close_the_gaps_between_ski_areas(dolomites, start, goal, line):
+    wps = [{"edge": start}, {"edge": goal}]
+    assert plan(dolomites, wps, Preferences(max_difficulty="advanced")) is None
+    route = plan(dolomites, wps, Preferences(max_difficulty="advanced", use_ski_buses=True))
+    assert route is not None and any(dolomites.edges[i].id.startswith(line) for i in route)
+    assert route_seconds(dolomites, route, Preferences()) < 3 * 3600

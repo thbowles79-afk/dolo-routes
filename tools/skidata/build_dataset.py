@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from skidata import osm  # noqa: E402
+from skidata import buses, osm  # noqa: E402
 from skidata.export import to_dataset, write_json  # noqa: E402
 from skidata.graph import build_network, quality_report  # noqa: E402
 from skidata.regions import build_regions  # noqa: E402
@@ -61,6 +61,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if stats["lifts"] and stats["liftsInLoopsShare"] < 0.5:
         print("WARNING: fewer than half of the lifts are reachable in loops; check snapping radii.", file=sys.stderr)
+
+    # After regions and stats, so ski buses change neither the offline map areas nor the loop statistics.
+    stats["busEdges"] = buses.add_ski_buses(net, buses.load())
 
     write_json(to_dataset(net, regions, bbox, stats), args.out, pretty=args.pretty)
     size_mb = args.out.stat().st_size / 1_000_000

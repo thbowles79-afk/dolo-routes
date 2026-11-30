@@ -173,7 +173,7 @@ final class AppModel {
             return network.edge(id: id)?.displayName ?? "Unknown stop"
         case .node(let id):
             let starting = network.outgoingEdges(from: id).map { network.edges[$0] }
-            if let named = starting.first(where: { $0.kind != .link && $0.isNamed }) {
+            if let named = starting.first(where: { $0.kind != .link && $0.kind != .bus && $0.isNamed }) {
                 return "At \(named.displayName)"
             }
             return "Map point"

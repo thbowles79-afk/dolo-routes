@@ -119,6 +119,7 @@ struct RoutePanel: View {
         let p = model.preferences
         var parts = [p.maxDifficulty.displayName, "\(p.ability.displayName) pace"]
         if p.avoidDragLifts { parts.append("no drag lifts") }
+        if p.useSkiBuses { parts.append("ski buses") }
         if !p.avoidedEdgeIDs.isEmpty { parts.append("\(p.avoidedEdgeIDs.count) avoided") }
         return parts.joined(separator: " · ")
     }
@@ -182,6 +183,11 @@ struct PreferencesSheet: View {
                     Toggle("Allow freeride routes", isOn: $model.preferences.allowFreeride)
                 } footer: {
                     Text("Freeride routes are unpatrolled off-piste itineraries. Only with the right skills and avalanche gear.")
+                }
+                Section {
+                    Toggle("Use ski buses", isOn: $model.preferences.useSkiBuses)
+                } footer: {
+                    Text("Adds ski buses that join ski areas (Val di Fassa, Cortina, Armentarola–Falzarego). Times are typical: check the timetable. Some buses need a ticket.")
                 }
                 if !model.preferences.avoidedEdgeIDs.isEmpty {
                     Section("Avoided") {

@@ -35,6 +35,7 @@ const C = {
   lift: '#2e3440',
   route: '#7b2fe3',
   select: '#ffc800',
+  bus: '#0f7a74',
 };
 
 const RUN_LAYERS = ['dolo-runs', 'dolo-runs-freeride'];
@@ -53,6 +54,8 @@ interface Props {
   stops: LonLat[];
   selectedEdgeId: string | null;
   avoidedEdgeIds: string[];
+  /** Draw the ski bus lines (only while "Use ski buses" is on). */
+  showBuses: boolean;
   focus: FocusRequest | null;
   padding: { top: number; bottom: number; left: number; right: number };
   onSelectEdge: (id: string) => void;
@@ -153,6 +156,11 @@ function installLayers(map: MapLibreMap, net: SkiNetwork, hasGlyphs: boolean) {
     paint: { 'line-color': C.lift, 'line-width': width(1.2, 2.4) },
   });
   map.addLayer({
+    id: 'dolo-buses', type: 'line', source: 'dolo-network', filter: ['==', ['get', 'kind'], 'bus'],
+    layout: { ...round, visibility: 'none' },
+    paint: { 'line-color': C.bus, 'line-width': width(2, 3.5), 'line-dasharray': [1.6, 1.6], 'line-opacity': 0.9 },
+  });
+  map.addLayer({
     id: 'dolo-avoided', type: 'line', source: 'dolo-network', filter: idsFilter([]),
     paint: { 'line-color': C.red, 'line-width': width(2, 3), 'line-dasharray': [1, 1.2] },
   });
@@ -172,7 +180,7 @@ function installLayers(map: MapLibreMap, net: SkiNetwork, hasGlyphs: boolean) {
   if (hasGlyphs) {
     map.addLayer({
       id: 'dolo-labels', type: 'symbol', source: 'dolo-network', minzoom: 12.5,
-      filter: ['!=', ['get', 'label'], ''],
+      filter: ['all', ['!=', ['get', 'label'], ''], ['!=', ['get', 'kind'], 'bus']],
       layout: { 'text-field': ['get', 'label'], 'symbol-placement': 'line', 'text-font': LABEL_FONT, 'text-size': 12 },
       paint: { 'text-color': '#1c2433', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
     });
@@ -260,7 +268,7 @@ export function SkiMap(props: Props) {
     };
   }, [network]);
 
-  const { route, highlight, stops, selectedEdgeId, avoidedEdgeIds, focus, padding } = props;
+  const { route, highlight, stops, selectedEdgeId, avoidedEdgeIds, showBuses, focus, padding } = props;
 
   useEffect(() => {
     const map = mapRef.current;
@@ -291,6 +299,12 @@ export function SkiMap(props: Props) {
     if (!ready || !map) return;
     map.setFilter('dolo-avoided', idsFilter(avoidedEdgeIds));
   }, [ready, avoidedEdgeIds]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    map.setLayoutProperty('dolo-buses', 'visibility', showBuses ? 'visible' : 'none');
+  }, [ready, showBuses]);
 
   const lastFocus = useRef<number | null>(null);
   useEffect(() => {

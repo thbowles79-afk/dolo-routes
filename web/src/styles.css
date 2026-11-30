@@ -24,6 +24,7 @@
   --piste-orange: #f28c1a;
   --piste-unknown: #8c949f;
   --lift: #2e3440;
+  --bus: #0f7a74;
 
   --font: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --sign: 72%; /* font-stretch for signage */
@@ -523,6 +524,10 @@ a.btn {
 
 .plate-lift {
   background: var(--lift);
+}
+
+.plate-bus {
+  background: var(--bus);
 }
 
 .plate-transfer {

@@ -70,6 +70,33 @@ struct PlannerTests {
         #expect(down.steps.map(\.instruction).contains("Ride Valley Gondola down (gondola)"))
     }
 
+    @Test func usesSkiBusesOnlyWhenTurnedOn() throws {
+        var prefs = RoutePreferences(maxDifficulty: .intermediate, avoidedEdgeIDs: ["l100"])
+        let waypoints: [Waypoint] = [.node(1), .edge("l104")]
+        #expect(Fixtures.planner.plan(waypoints: waypoints, preferences: prefs) == .failure(.unreachable(stop: 1)))
+
+        prefs.useSkiBuses = true
+        let route = try Fixtures.planner.plan(waypoints: waypoints, preferences: prefs).get()
+        #expect(route.edgeIDs == ["bshuttle:valley-upper", "l104"])
+        let bus = try #require(route.steps.first)
+        #expect(bus.kind == .bus)
+        #expect(bus.title == "Testberg shuttle")
+        #expect(bus.instruction == "Take Testberg shuttle to Upper Chair")
+        #expect(bus.detail == "From Testberg valley · 6 min ride · about every 20 min · Free with the ski pass · check the timetable")
+        #expect(bus.seconds == 360 + 600)  // ride + half the interval
+        #expect(route.liftCount == 1)
+    }
+
+    @Test func useSkiBusesIsOnlyWrittenWhenOn() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let off = String(decoding: try encoder.encode(RoutePreferences()), as: UTF8.self)
+        #expect(!off.contains("useSkiBuses"))
+        let on = String(decoding: try encoder.encode(RoutePreferences(useSkiBuses: true)), as: UTF8.self)
+        #expect(on.contains(#""useSkiBuses":true"#))
+        #expect(try JSONDecoder().decode(RoutePreferences.self, from: Data(on.utf8)).useSkiBuses)
+    }
+
     @Test func samePlaceIsAnEmptyPath() {
         #expect(Fixtures.planner.shortestPath(from: 1, to: 1, preferences: RoutePreferences()) == [])
     }

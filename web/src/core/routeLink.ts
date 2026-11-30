@@ -49,6 +49,8 @@ export function encodeRouteLink(link: RouteLink): string {
     w: link.w,
     p: { ...link.p, avoidedEdgeIDs: [...link.p.avoidedEdgeIDs].sort() },
   };
+  // Only written when on, so links without ski buses read exactly as before buses existed.
+  if (!payload.p.useSkiBuses) delete payload.p.useSkiBuses;
   if (link.n) payload.n = link.n;
   if (link.d) payload.d = link.d;
   return toBase64Url(new TextEncoder().encode(canonicalJSON(payload)));
@@ -75,6 +77,7 @@ export function decodeRouteLink(encoded: string): RouteLink {
     allowFreeride: p.allowFreeride === true,
     avoidedEdgeIDs: Array.isArray(p.avoidedEdgeIDs) ? p.avoidedEdgeIDs.filter((x): x is string => typeof x === 'string') : [],
   };
+  if (p.useSkiBuses === true) prefs.useSkiBuses = true;
   const link: RouteLink = { v: 1, w, p: prefs };
   if (typeof raw.n === 'string' && raw.n) link.n = raw.n.slice(0, 120);
   if (typeof raw.d === 'string' && raw.d) link.d = raw.d;

@@ -77,6 +77,34 @@ struct GuidanceTests {
         #expect(!engine.state.isOffRoute)
     }
 
+    @Test func neverOffRouteOnABusAndArrivesNearTheStop() throws {
+        let route = try Fixtures.planner.plan(
+            waypoints: [.node(1), .edge("l104")],
+            preferences: RoutePreferences(maxDifficulty: .intermediate, avoidedEdgeIDs: ["l100"], useSkiBuses: true)
+        ).get()
+        #expect(route.steps.map(\.kind) == [.bus, .lift])
+        var engine = GuidanceEngine(steps: route.steps)
+        let start = try #require(route.steps[0].start)
+        let end = try #require(route.steps[0].end)
+        var time = Date(timeIntervalSince1970: 0)
+        var events = engine.update(location: start, horizontalAccuracy: 10, timestamp: time)
+
+        // The road can be far from the straight line between stops.
+        let road = Geo.offset(start, east: 0, north: 600)
+        for _ in 0..<6 {
+            time += 10
+            events += engine.update(location: road, horizontalAccuracy: 10, timestamp: time)
+        }
+        #expect(!events.contains(.offRoute))
+        #expect(!engine.state.isOffRoute)
+        #expect(engine.state.currentStepIndex == 0)
+
+        // Getting off 100 m short of the lift station counts as arrived.
+        time += 10
+        events = engine.update(location: Geo.offset(end, east: -100, north: 0), horizontalAccuracy: 10, timestamp: time)
+        #expect(events == [.advanced(from: 0, to: 1)])
+    }
+
     @Test func ignoresInaccurateFixes() throws {
         let route = try Fixtures.roundTrip()
         var engine = GuidanceEngine(steps: route.steps)

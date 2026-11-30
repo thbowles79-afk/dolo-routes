@@ -28,6 +28,15 @@ struct NetworkTests {
         let region = try #require(net.regions.first)
         #expect(region.name == "Testberg")
         #expect(region.bounds?.contains(gondola.geometry[0]) == true)
+
+        let bus = try #require(net.edge(id: "bshuttle:valley-upper"))
+        #expect(bus.kind == .bus)
+        #expect(bus.from == 1 && bus.to == 30)
+        #expect(bus.durationS == 360 && bus.intervalS == 1200)
+        #expect(bus.fromStop == "Testberg valley" && bus.toStop == "Upper Chair")
+        #expect(bus.note == "Free with the ski pass")
+        #expect(bus.displayName == "Testberg shuttle")
+        #expect(net.edges.filter { $0.kind == .bus }.count == 2)
     }
 
     @Test func rejectsUnknownSchema() {
@@ -39,7 +48,7 @@ struct NetworkTests {
 
     @Test func toleratesUnknownLiftTypesAndDifficulties() throws {
         let json = #"""
-        {"schema":1,"dataVersion":"x","generatedAt":"","attribution":"","bbox":[0,0,1,1],
+        {"schema":2,"dataVersion":"x","generatedAt":"","attribution":"","bbox":[0,0,1,1],
          "nodes":[{"id":1,"lon":11.0,"lat":46.0},{"id":2,"lon":11.0,"lat":46.01}],
          "edges":[{"id":"l1","kind":"lift","from":1,"to":2,"liftType":"hovercraft","lengthM":1112,"geometry":[[11.0,46.0],[11.0,46.01]]},
                   {"id":"r1","kind":"run","from":2,"to":1,"difficulty":"insane","lengthM":1112,"geometry":[[11.0,46.01],[11.0,46.0]]}],
@@ -70,6 +79,7 @@ struct NetworkTests {
         #expect(net.search("PANO").first?.title == "Panorama")
         #expect(net.search("c2").first?.title == "Upper Chair")  // by ref
         #expect(net.search("   ").isEmpty)
+        #expect(net.search("shuttle").isEmpty)  // ski buses aren't stops you search for
         let valleyRun = net.search("valley run").first
         #expect(valleyRun?.kind == .run)
         #expect(valleyRun?.subtitle.hasPrefix("Red") == true)

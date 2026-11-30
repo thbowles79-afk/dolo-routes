@@ -144,6 +144,94 @@
    },
    "expectedEdgeIDs": null,
    "expectedSeconds": null
+  },
+  {
+   "name": "buses on but the gondola is faster",
+   "waypoints": [
+    {
+     "node": 1
+    },
+    {
+     "edge": "l104"
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "intermediate",
+    "useSkiBuses": true
+   },
+   "expectedEdgeIDs": [
+    "l100",
+    "x2-40",
+    "r103:40-42",
+    "x42-30",
+    "l104"
+   ],
+   "expectedSeconds": 902.338
+  },
+  {
+   "name": "gondola avoided: the shuttle takes you to the upper chair",
+   "waypoints": [
+    {
+     "node": 1
+    },
+    {
+     "edge": "l104"
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "intermediate",
+    "useSkiBuses": true,
+    "avoidedEdgeIDs": [
+     "l100"
+    ]
+   },
+   "expectedEdgeIDs": [
+    "bshuttle:valley-upper",
+    "l104"
+   ],
+   "expectedSeconds": 1272.675
+  },
+  {
+   "name": "gondola avoided and buses off: no way up",
+   "waypoints": [
+    {
+     "node": 1
+    },
+    {
+     "edge": "l104"
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "intermediate",
+    "avoidedEdgeIDs": [
+     "l100"
+    ]
+   },
+   "expectedEdgeIDs": null,
+   "expectedSeconds": null
+  },
+  {
+   "name": "blue only: the shuttle brings you down from the upper chair",
+   "waypoints": [
+    {
+     "edge": "l104"
+    },
+    {
+     "node": 1
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "easy",
+    "useSkiBuses": true
+   },
+   "expectedEdgeIDs": [
+    "l104",
+    "x31-50",
+    "r105:50-52",
+    "x52-30",
+    "bshuttle:upper-valley"
+   ],
+   "expectedSeconds": 1408.082
   }
  ]
 }

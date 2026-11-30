@@ -54,28 +54,32 @@ public struct RoutePreferences: Codable, Hashable, Sendable {
     public var avoidDragLifts: Bool
     public var allowFreeride: Bool
     public var avoidedEdgeIDs: Set<String>
+    /// Ski buses are only used when this is on. Off by default.
+    public var useSkiBuses: Bool
 
     public init(
         maxDifficulty: DifficultyLimit = .advanced,
         ability: SkiAbility = .average,
         avoidDragLifts: Bool = false,
         allowFreeride: Bool = false,
-        avoidedEdgeIDs: Set<String> = []
+        avoidedEdgeIDs: Set<String> = [],
+        useSkiBuses: Bool = false
     ) {
         self.maxDifficulty = maxDifficulty
         self.ability = ability
         self.avoidDragLifts = avoidDragLifts
         self.allowFreeride = allowFreeride
         self.avoidedEdgeIDs = avoidedEdgeIDs
+        self.useSkiBuses = useSkiBuses
     }
 
     /// No restrictions: used to time explicitly chosen edges and to build step durations.
     public static func lenient(ability: SkiAbility) -> RoutePreferences {
-        RoutePreferences(maxDifficulty: .expert, ability: ability, allowFreeride: true)
+        RoutePreferences(maxDifficulty: .expert, ability: ability, allowFreeride: true, useSkiBuses: true)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case maxDifficulty, ability, avoidDragLifts, allowFreeride, avoidedEdgeIDs
+        case maxDifficulty, ability, avoidDragLifts, allowFreeride, avoidedEdgeIDs, useSkiBuses
     }
 
     // Tolerant decoding: missing keys fall back to defaults so old saved routes keep working.
@@ -86,7 +90,8 @@ public struct RoutePreferences: Codable, Hashable, Sendable {
             ability: try c.decodeIfPresent(SkiAbility.self, forKey: .ability) ?? .average,
             avoidDragLifts: try c.decodeIfPresent(Bool.self, forKey: .avoidDragLifts) ?? false,
             allowFreeride: try c.decodeIfPresent(Bool.self, forKey: .allowFreeride) ?? false,
-            avoidedEdgeIDs: try c.decodeIfPresent(Set<String>.self, forKey: .avoidedEdgeIDs) ?? []
+            avoidedEdgeIDs: try c.decodeIfPresent(Set<String>.self, forKey: .avoidedEdgeIDs) ?? [],
+            useSkiBuses: try c.decodeIfPresent(Bool.self, forKey: .useSkiBuses) ?? false
         )
     }
 
@@ -97,6 +102,8 @@ public struct RoutePreferences: Codable, Hashable, Sendable {
         try c.encode(avoidDragLifts, forKey: .avoidDragLifts)
         try c.encode(allowFreeride, forKey: .allowFreeride)
         try c.encode(avoidedEdgeIDs.sorted(), forKey: .avoidedEdgeIDs)
+        // Only written when on, so route links without ski buses read exactly as before buses existed.
+        if useSkiBuses { try c.encode(true, forKey: .useSkiBuses) }
     }
 }
 
@@ -169,6 +176,10 @@ public enum CostModel {
             return edge.lengthM / (runSpeed(edge.difficulty) * p.ability.speedFactor)
         case .link:
             return edge.lengthM / walkSpeed + linkPenalty
+        case .bus:
+            guard p.useSkiBuses else { return nil }
+            // Ride time plus the expected wait: half the time between buses.
+            return (edge.durationS ?? 0) + (edge.intervalS ?? 0) / 2
         }
     }
 }

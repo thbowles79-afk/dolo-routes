@@ -34,7 +34,7 @@ export function waypointTitle(net: SkiNetwork, w: Waypoint): string {
     return e ? displayName(e) : 'Unknown stop';
   }
   const starting = net.outgoingEdges(w.node).map((i) => net.edges[i]!);
-  const named = starting.find((e) => e.kind !== 'link' && (e.name || e.ref));
+  const named = starting.find((e) => e.kind !== 'link' && e.kind !== 'bus' && (e.name || e.ref));
   return named ? `At ${displayName(named)}` : 'Map point';
 }
 

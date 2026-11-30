@@ -12,6 +12,7 @@ enum PisteColors {
     static let orange = UIColor(red: 0.95, green: 0.55, blue: 0.10, alpha: 1)
     static let unknown = UIColor(white: 0.55, alpha: 1)
     static let lift = UIColor(white: 0.18, alpha: 1)
+    static let bus = UIColor(red: 0.06, green: 0.48, blue: 0.45, alpha: 1)
     static let route = UIColor(red: 0.55, green: 0.20, blue: 0.95, alpha: 1)
     static let current = UIColor(red: 1.0, green: 0.78, blue: 0.0, alpha: 1)
 
@@ -47,6 +48,7 @@ extension RouteStep.Kind {
         case .lift: "cablecar.fill"
         case .run: "figure.skiing.downhill"
         case .transfer: "figure.walk"
+        case .bus: "bus.fill"
         }
     }
 }
@@ -57,6 +59,7 @@ extension EdgeKind {
         case .lift: "cablecar.fill"
         case .run: "figure.skiing.downhill"
         case .link: "figure.walk"
+        case .bus: "bus.fill"
         }
     }
 }
@@ -81,6 +84,7 @@ struct StepIcon: View {
         case .lift: Color(uiColor: PisteColors.lift)
         case .run: difficulty?.color ?? Color(uiColor: PisteColors.unknown)
         case .transfer: .gray
+        case .bus: Color(uiColor: PisteColors.bus)
         }
     }
 }

@@ -81,6 +81,7 @@ struct PlanView: View {
             waypointCoordinates: model.waypoints.compactMap { model.coordinate(for: $0) },
             selectedEdgeID: model.selectedEdgeID,
             avoidedEdgeIDs: model.preferences.avoidedEdgeIDs,
+            showBuses: model.preferences.useSkiBuses,
             focus: model.focus
         )
     }
@@ -172,7 +173,7 @@ struct FeatureCard: View {
             if let duration = edge.durationS { parts.append("\(RouteFormatting.duration(duration)) ride") }
         case .run:
             parts.append(edge.difficulty.map { $0.colorName.capitalized } ?? "Unmarked")
-        case .link:
+        case .link, .bus:
             break
         }
         parts.append(RouteFormatting.distance(edge.lengthM))

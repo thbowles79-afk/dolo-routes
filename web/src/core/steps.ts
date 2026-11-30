@@ -33,6 +33,7 @@ function runKey(e: SkiEdge): string {
 
 function mainEdge(d: Draft): SkiEdge | undefined {
   if (d.kind === 'lift') return d.edges.find((e) => e.kind === 'lift');
+  if (d.kind === 'bus') return d.edges.find((e) => e.kind === 'bus');
   if (d.kind === 'run') return d.edges.find((e) => e.kind === 'run');
   return d.edges[0];
 }
@@ -58,7 +59,7 @@ export function buildSteps(net: SkiNetwork, edgeIndices: number[], ability: SkiA
     const key = kind === 'run' ? runKey(e) : kind === 'transfer' ? 'walk' : null;
     const last = drafts[drafts.length - 1];
     let target: Draft;
-    if (kind !== 'lift' && last && last.kind === kind && last.key === key) {
+    if (kind !== 'lift' && kind !== 'bus' && last && last.kind === kind && last.key === key) {
       target = last;
     } else {
       target = { kind, key, edges: [], seconds: 0, lengthM: 0, geometry: [] };
@@ -112,6 +113,22 @@ function makeStep(id: number, d: Draft, title: string, nextTitle: string | undef
       if (difficulty) step.difficulty = difficulty;
       if (main?.area) step.area = main.area;
       return step;
+    }
+    case 'bus': {
+      // Typical times from the curated timetable: always tell people to check it.
+      const parts = [
+        main?.fromStop ? `From ${main.fromStop}` : undefined,
+        `${formatDuration(main?.durationS ?? 0)} ride`,
+        main?.intervalS ? `about every ${formatDuration(main.intervalS)}` : undefined,
+        main?.note,
+        'check the timetable',
+      ];
+      return {
+        ...base,
+        kind: 'bus',
+        instruction: main?.toStop ? `Take ${title} to ${main.toStop}` : `Take ${title}`,
+        detail: parts.filter((x): x is string => Boolean(x)).join(' · '),
+      };
     }
     case 'transfer': {
       const dist = formatDistance(d.lengthM);

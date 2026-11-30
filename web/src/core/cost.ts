@@ -39,7 +39,7 @@ const WALK_SPEED = 1.2;
 const LINK_PENALTY = 20.0;
 
 export function lenient(ability: SkiAbility): RoutePreferences {
-  return { maxDifficulty: 'expert', ability, avoidDragLifts: false, allowFreeride: true, avoidedEdgeIDs: [] };
+  return { maxDifficulty: 'expert', ability, avoidDragLifts: false, allowFreeride: true, avoidedEdgeIDs: [], useSkiBuses: true };
 }
 
 /** Seconds to traverse an edge, or null if the preferences forbid it. */
@@ -61,5 +61,9 @@ export function edgeSeconds(e: SkiEdge, p: RoutePreferences, avoided?: Set<strin
     }
     case 'link':
       return e.lengthM / WALK_SPEED + LINK_PENALTY;
+    case 'bus':
+      if (!p.useSkiBuses) return null;
+      // Ride time plus the expected wait: half the time between buses.
+      return (e.durationS ?? 0) + (e.intervalS ?? 0) / 2;
   }
 }

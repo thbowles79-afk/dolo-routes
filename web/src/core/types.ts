@@ -2,7 +2,7 @@
 
 export type LonLat = [number, number];
 
-export type EdgeKind = 'lift' | 'run' | 'link';
+export type EdgeKind = 'lift' | 'run' | 'link' | 'bus';
 
 export const DIFFICULTIES = ['novice', 'easy', 'intermediate', 'advanced', 'expert', 'freeride'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -36,6 +36,11 @@ export interface SkiEdge {
   osmId?: number;
   /** A two-way lift (gondola, cable car) ridden from top to bottom. */
   descent?: boolean;
+  /** Ski buses only: seconds between buses, a ticket note, and the stop names. */
+  intervalS?: number;
+  note?: string;
+  fromStop?: string;
+  toStop?: string;
   geometry: LonLat[];
 }
 
@@ -60,6 +65,8 @@ export interface RoutePreferences {
   avoidDragLifts: boolean;
   allowFreeride: boolean;
   avoidedEdgeIDs: string[];
+  /** Ski buses are only used when this is true (route links omit it when false). */
+  useSkiBuses?: boolean;
 }
 
 export const DEFAULT_PREFERENCES: RoutePreferences = {
@@ -70,7 +77,7 @@ export const DEFAULT_PREFERENCES: RoutePreferences = {
   avoidedEdgeIDs: [],
 };
 
-export type StepKind = 'lift' | 'run' | 'transfer';
+export type StepKind = 'lift' | 'run' | 'transfer' | 'bus';
 
 export interface RouteStep {
   id: number;

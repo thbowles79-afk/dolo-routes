@@ -5,7 +5,9 @@ import Testing
 @Suite("Route links (shared with the web planner)")
 struct RouteLinkTests {
     private struct Shared: Decodable {
+        struct Case: Decodable { let encoded: String }
         let encoded: String
+        let withBuses: Case
     }
 
     private func shared() throws -> Shared {
@@ -44,6 +46,14 @@ struct RouteLinkTests {
 
         #expect(RouteLink(url: URL(string: "doloroutes://route?r=bm90LWpzb24")!) == nil)  // "not-json"
         #expect(RouteLink(url: URL(string: "https://example.com/#about")!) == nil)
+    }
+
+    @Test func skiBusesTravelInLinksByteForByte() throws {
+        var withBuses = expected
+        withBuses.preferences.useSkiBuses = true
+        #expect(try withBuses.encoded() == shared().withBuses.encoded)
+        #expect(try RouteLink(encoded: shared().withBuses.encoded) == withBuses)
+        #expect(try RouteLink(encoded: shared().encoded).preferences.useSkiBuses == false)
     }
 
     @Test func rejectsGarbage() {

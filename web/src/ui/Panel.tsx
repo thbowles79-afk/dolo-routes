@@ -279,6 +279,14 @@ export function Panel(props: Props) {
               />
               Allow freeride routes
             </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={prefs.useSkiBuses === true}
+                onChange={(e) => setPrefs((p) => ({ ...p, useSkiBuses: e.target.checked }))}
+              />
+              Use ski buses
+            </label>
           </div>
           {prefs.avoidedEdgeIDs.length > 0 && (
             <div className="chips" aria-label="Avoided lifts and runs">
