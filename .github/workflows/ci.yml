@@ -22,22 +22,25 @@ jobs:
       - run: pip install pytest
       - run: python -m pytest -q tools/skidata/tests
 
-  core:
-    name: Routing & guidance tests (Swift)
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v4
-      - run: ./scripts/select-xcode.sh
-      - run: swift test --package-path Packages/SkiCore
-
+  # iPhone checks run on two kinds of GitHub Mac (Apple silicon and Intel), because either pool can run
+  # out of machines for hours. "iPhone checks" below passes when at least one ran everything and none failed.
   app:
-    name: Build app + UI smoke test
-    runs-on: macos-26
-    needs: core
-    timeout-minutes: 45
+    name: "iPhone: tests + app build (${{ matrix.mac }})"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            mac: Apple silicon
+          - runner: macos-26-intel
+            mac: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - run: ./scripts/select-xcode.sh
+      - name: Routing & guidance tests (Swift)
+        run: swift test --package-path Packages/SkiCore
       - run: brew install xcodegen
       - run: ./scripts/ensure-skidata.sh
       - run: xcodegen generate
@@ -46,10 +49,39 @@ jobs:
       - name: UI smoke test (advisory, simulator taps can be flaky on CI)
         continue-on-error: true
         run: ./scripts/ui-test.sh test
+      # Screenshots are for people to look at, not a check: a failed upload (GitHub storage hiccup) must not fail the leg.
       - name: Upload screenshots
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.runner }}
           path: build/screenshots
           if-no-files-found: ignore
+
+  ios:
+    name: iPhone checks
+    needs: app
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: At least one Mac ran the checks, and none failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | select(.name | startswith("iPhone: ")) | "\(.conclusion)\t\(.name)"' > legs.tsv
+          cat legs.tsv
+          if grep -q "^failure" legs.tsv; then
+            echo "::error::The iPhone checks failed on at least one Mac (see above)."
+            exit 1
+          fi
+          if ! grep -q "^success" legs.tsv; then
+            echo "::error::No GitHub Mac was free to run the iPhone checks. Re-run this workflow later."
+            exit 1
+          fi
+          if grep -qv "^success" legs.tsv; then
+            echo "::notice::Passed on one kind of Mac; the other had no free machine."
+          fi
