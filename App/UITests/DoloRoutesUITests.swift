@@ -21,14 +21,27 @@ final class DoloRoutesUITests: XCTestCase {
         app.buttons["searchButton"].tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()  // give the field keyboard focus before typing
         field.typeText("Sella")
         sleep(1)
         snapshot(app, "2-search")
-        app.buttons["Close"].tap()
+        // While typing, iOS 26 hides the sheet's toolbar and shows its own "x" (labelled Close) to end
+        // search mode. End search first, then close the sheet with our button.
+        let closeSheet = app.buttons["searchClose"]
+        if !closeSheet.waitForExistence(timeout: 2) {
+            app.buttons["Close"].firstMatch.tap()
+        }
+        XCTAssertTrue(closeSheet.waitForExistence(timeout: 10), "Search sheet has no Close button")
+        closeSheet.tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForNonExistence(timeout: 10))
 
+        // Sheets animate: wait for each one instead of tapping straight away.
+        XCTAssertTrue(app.buttons["preferencesButton"].waitForExistence(timeout: 10))
         app.buttons["preferencesButton"].tap()
+        let done = app.buttons["preferencesDone"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "Route settings sheet did not open")
         snapshot(app, "3-preferences")
-        app.buttons["Done"].tap()
+        done.tap()
 
         app.tabBars.buttons["Routes"].tap()
         snapshot(app, "4-routes")
