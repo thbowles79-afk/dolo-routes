@@ -195,3 +195,62 @@ def test_route_link_encoding_is_canonical():
     text = base64.urlsafe_b64decode(enc + "=" * (-len(enc) % 4)).decode("utf-8")
     assert text.startswith('{"d":"20260101T000000Z","n":"Testberg loop – über')
     assert '"avoidedEdgeIDs":["l107","r102:10-12"]' in text
+
+
+# --- connection pistes & gap repair --------------------------------------------
+
+def _raw(nodes, ways):
+    def w(wid, ns, tags):
+        return {"type": "way", "id": wid, "nodes": ns,
+                "geometry": [{"lon": nodes[n][0], "lat": nodes[n][1]} for n in ns], "tags": tags}
+    return {"elements": [w(*x) for x in ways]}
+
+
+def test_connection_pistes_become_two_way_links():
+    # Run A ends at node 3; a mapped connection 3 -> 4 leads to lift bottom 5 (snapped, 20 m).
+    nodes = {1: (11.0, 46.01), 2: (11.0, 46.005), 3: (11.0, 46.0), 4: (11.003, 46.0), 5: (11.00326, 46.0),
+             6: (11.00326, 46.01)}
+    raw = _raw(nodes, [
+        (1, [1, 2, 3], {"piste:type": "downhill", "piste:difficulty": "easy"}),
+        (2, [3, 4], {"piste:type": "connection"}),
+        (3, [5, 6], {"aerialway": "chair_lift", "name": "Up"}),
+    ])
+    net = build_network(osm.parse_overpass(raw))
+    ids = {e.id for e in net.edges}
+    assert {"c2:3-4", "c2:4-3"} <= ids
+    assert plan(net, [{"node": 1}, {"edge": "l3"}], Preferences()) is not None
+
+
+def test_gap_repair_links_dead_end_to_nearby_lift():
+    # The run ends 120 m from the lift bottom: too far for normal snapping, close enough to walk.
+    nodes = {1: (11.0, 46.01), 2: (11.0, 46.0), 3: (11.00156, 46.0), 4: (11.00156, 46.01)}
+    raw = _raw(nodes, [
+        (1, [1, 2], {"piste:type": "downhill", "piste:difficulty": "easy"}),
+        (2, [3, 4], {"aerialway": "chair_lift", "name": "Up"}),
+    ])
+    net = build_network(osm.parse_overpass(raw))
+    assert net.repairs >= 1
+    assert ("x2-3" in {e.id for e in net.edges})
+    route = plan(net, [{"node": 1}, {"edge": "l2"}], Preferences())
+    assert route is not None and [net.edges[i].id for i in route] == ["r1:1-2", "x2-3", "l2"]
+
+
+def test_gap_repair_never_bridges_far_gaps():
+    nodes = {1: (11.0, 46.01), 2: (11.0, 46.0), 3: (11.01, 46.0), 4: (11.01, 46.01)}  # ~770 m apart
+    raw = _raw(nodes, [
+        (1, [1, 2], {"piste:type": "downhill", "piste:difficulty": "easy"}),
+        (2, [3, 4], {"aerialway": "chair_lift"}),
+    ])
+    net = build_network(osm.parse_overpass(raw))
+    assert net.repairs == 0
+
+
+def test_gondolas_can_be_ridden_down_with_a_penalty(net):
+    down = ids(net)["l100-down"]
+    assert (down.frm, down.to, down.descent) == (2, 1, True)
+    assert "l104-down" not in ids(net)  # chairlifts stay one-way
+    up = edge_cost_s(ids(net)["l100"], Preferences())
+    assert edge_cost_s(down, Preferences()) == pytest.approx(up + 300.0)
+    # Skiing down still beats riding down when it's allowed...
+    route = plan(net, [{"edge": "l100"}, {"node": 1}], Preferences(max_difficulty="advanced"))
+    assert "l100-down" not in [net.edges[i].id for i in route]

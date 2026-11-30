@@ -4,6 +4,11 @@ name: Refresh ski data
 # Monthly is plenty: Overpass is a free community service, please keep it light.
 on:
   workflow_dispatch:
+    inputs:
+      keep_raw:
+        description: "Also commit the raw OpenStreetMap response (gzipped) for debugging"
+        type: boolean
+        default: false
   schedule:
     - cron: "17 3 1 * *"
 
@@ -21,12 +26,26 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build dataset
-        run: python tools/skidata/build_dataset.py
+        run: |
+          mkdir -p build
+          python tools/skidata/build_dataset.py --save-raw build/overpass-raw.json
+      - name: Keep the raw OpenStreetMap response for debugging (7 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: overpass-raw
+          path: build/overpass-raw.json
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add App/Resources/SkiData/dolomites.json
+          if [ "${{ inputs.keep_raw }}" = "true" ]; then
+            mkdir -p debug && gzip -9 -c build/overpass-raw.json > debug/overpass-raw.json.gz
+            git add debug/overpass-raw.json.gz
+          fi
           if git diff --cached --quiet; then
             echo "No changes"
             exit 0
@@ -40,5 +59,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh workflow run web.yml --ref main
-          gh workflow run ci.yml --ref main
+          gh workflow run web.yml --ref "${GITHUB_REF_NAME}"
+          gh workflow run ci.yml --ref "${GITHUB_REF_NAME}"

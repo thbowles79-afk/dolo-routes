@@ -140,6 +140,8 @@ public enum CostModel {
         }
     }
 
+    /// Riding a gondola down is allowed but should only win when skiing isn't possible or is much slower.
+    static let descentPenalty = 300.0
     static let walkSpeed = 1.2
     static let linkPenalty = 20.0
     /// Unknown difficulty is filtered like a red run: safer than assuming blue.
@@ -157,7 +159,7 @@ public enum CostModel {
             } else {
                 ride = edge.lengthM / liftSpeed(edge.liftType)
             }
-            return ride + liftWait(edge.liftType)
+            return ride + liftWait(edge.liftType) + (edge.isDescent ? descentPenalty : 0)
         case .run:
             if edge.difficulty == .freeride {
                 if !p.allowFreeride { return nil }

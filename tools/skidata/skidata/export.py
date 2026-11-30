@@ -41,6 +41,7 @@ def to_dataset(net: Network, regions: list[Region], bbox: BBox, stats: dict, gen
             ("durationS", e.duration_s),
             ("osmId", e.osm_id),
             ("area", e.area),
+            ("descent", True if e.descent else None),
         ):
             if val is not None:
                 d[key] = val

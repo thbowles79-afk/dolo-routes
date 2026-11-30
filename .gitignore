@@ -35,3 +35,6 @@ web/dist/
 web/public/data/
 web/test-results/
 web/playwright-report/
+
+# Raw OSM responses kept for debugging (skidata workflow keep_raw)
+debug/

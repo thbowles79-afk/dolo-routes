@@ -85,12 +85,14 @@ public struct SkiEdge: Identifiable, Sendable {
     public let durationS: Double?
     public let area: String?
     public let osmId: Int64?
+    /// A two-way lift (gondola, cable car) ridden from top to bottom.
+    public let isDescent: Bool
     public let geometry: [Coordinate]
 
     public init(
         id: String, kind: EdgeKind, from: Int64, to: Int64, name: String? = nil, ref: String? = nil,
         difficulty: Difficulty? = nil, liftType: LiftType? = nil, lengthM: Double, durationS: Double? = nil,
-        area: String? = nil, osmId: Int64? = nil, geometry: [Coordinate]
+        area: String? = nil, osmId: Int64? = nil, isDescent: Bool = false, geometry: [Coordinate]
     ) {
         self.id = id
         self.kind = kind
@@ -104,6 +106,7 @@ public struct SkiEdge: Identifiable, Sendable {
         self.durationS = durationS
         self.area = area
         self.osmId = osmId
+        self.isDescent = isDescent
         self.geometry = geometry
     }
 
@@ -220,7 +223,7 @@ public final class SkiNetwork: Sendable {
         to c: Coordinate, within maxDistance: Double, kinds: Set<EdgeKind> = [.lift, .run]
     ) -> (index: Int, projection: Geo.Projection)? {
         var best: (index: Int, projection: Geo.Projection)?
-        for (i, e) in edges.enumerated() where kinds.contains(e.kind) {
+        for (i, e) in edges.enumerated() where kinds.contains(e.kind) && !e.isDescent {  // ride-down twins share the line
             guard let p = Geo.project(c, onto: e.geometry), p.distance <= maxDistance else { continue }
             if p.distance < (best?.projection.distance ?? .infinity) { best = (i, p) }
         }
@@ -261,6 +264,7 @@ public final class SkiNetwork: Sendable {
                 durationS: e.durationS,
                 area: e.area,
                 osmId: e.osmId,
+                isDescent: e.descent ?? false,
                 geometry: e.geometry.map { Coordinate(latitude: $0[1], longitude: $0[0]) }
             ))
         }
@@ -305,7 +309,7 @@ extension SkiNetwork {
         }
         var groups: [String: Group] = [:]
         var order: [String] = []
-        for e in edges where e.kind != .link && e.isNamed {
+        for e in edges where e.kind != .link && !e.isDescent && e.isNamed {
             let title = e.displayName
             let haystacks = [title, e.ref ?? "", e.area ?? ""]
             var score = Int.max
@@ -387,5 +391,6 @@ private struct EdgeDTO: Decodable {
     let durationS: Double?
     let area: String?
     let osmId: Int64?
+    let descent: Bool?
     let geometry: [[Double]]
 }

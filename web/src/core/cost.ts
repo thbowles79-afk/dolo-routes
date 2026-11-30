@@ -33,6 +33,8 @@ const UNKNOWN_RUN_SPEED = 6.0;
 const ABILITY: Record<SkiAbility, number> = { relaxed: 0.7, average: 1.0, sporty: 1.3 };
 const LIMIT_RANK: Record<DifficultyLimit, number> = { easy: 1, intermediate: 2, advanced: 3, expert: 4 };
 const UNKNOWN_DIFFICULTY_RANK = 2; // unknown pistes are filtered like reds
+// Riding a gondola down is allowed but should only win when skiing isn't possible or is much slower.
+const DESCENT_PENALTY = 300.0;
 const WALK_SPEED = 1.2;
 const LINK_PENALTY = 20.0;
 
@@ -47,7 +49,7 @@ export function edgeSeconds(e: SkiEdge, p: RoutePreferences, avoided?: Set<strin
     case 'lift': {
       if (p.avoidDragLifts && isDragLift(e.liftType)) return null;
       const ride = e.durationS && e.durationS > 0 ? e.durationS : e.lengthM / (e.liftType ? LIFT_SPEED[e.liftType] : 4.0);
-      return ride + (e.liftType ? LIFT_WAIT[e.liftType] : 90);
+      return ride + (e.liftType ? LIFT_WAIT[e.liftType] : 90) + (e.descent ? DESCENT_PENALTY : 0);
     }
     case 'run': {
       if (e.difficulty === 'freeride') {

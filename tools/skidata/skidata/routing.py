@@ -48,6 +48,9 @@ RUN_SPEED_MPS = {
 UNKNOWN_RUN_SPEED_MPS = 6.0
 ABILITY_FACTOR = {"relaxed": 0.7, "average": 1.0, "sporty": 1.3}
 
+# Riding a gondola down is allowed but should only win when skiing isn't possible or is much slower.
+DESCENT_PENALTY_S = 300.0
+
 WALK_SPEED_MPS = 1.2
 LINK_PENALTY_S = 20.0
 
@@ -83,7 +86,8 @@ def edge_cost_s(e: Edge, p: Preferences) -> float | None:
         if p.avoid_drag_lifts and e.lift_type in DRAG_LIFTS:
             return None
         ride = e.duration_s if e.duration_s else e.length_m / LIFT_SPEED_MPS.get(e.lift_type or "", DEFAULT_LIFT_SPEED_MPS)
-        return ride + LIFT_WAIT_S.get(e.lift_type or "", DEFAULT_LIFT_WAIT_S)
+        penalty = DESCENT_PENALTY_S if e.descent else 0.0
+        return ride + LIFT_WAIT_S.get(e.lift_type or "", DEFAULT_LIFT_WAIT_S) + penalty
     if e.kind == "run":
         if e.difficulty == "freeride":
             if not p.allow_freeride:

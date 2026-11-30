@@ -57,6 +57,19 @@ struct PlannerTests {
         #expect(relaxed.totalSeconds > sporty.totalSeconds)
     }
 
+    @Test func ridesAGondolaDownOnlyWhenSkiingIsNotAnOption() throws {
+        let blue = try Fixtures.planner.plan(
+            waypoints: [.edge("l100"), .node(1)], preferences: RoutePreferences(maxDifficulty: .easy)
+        ).get()
+        #expect(!blue.edgeIDs.contains("l100-down"))
+
+        var noRuns = RoutePreferences()
+        noRuns.avoidedEdgeIDs = ["r101:10-12", "r102:10-12"]
+        let down = try Fixtures.planner.plan(waypoints: [.edge("l100"), .node(1)], preferences: noRuns).get()
+        #expect(down.edgeIDs.contains("l100-down"))
+        #expect(down.steps.map(\.instruction).contains("Ride Valley Gondola down (gondola)"))
+    }
+
     @Test func samePlaceIsAnEmptyPath() {
         #expect(Fixtures.planner.shortestPath(from: 1, to: 1, preferences: RoutePreferences()) == [])
     }

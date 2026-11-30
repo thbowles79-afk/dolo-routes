@@ -12,6 +12,7 @@
 - [x] Web planner (PWA): plan, save offline, share links that open in the browser or the iPhone app
 
 ## Next, roughly by value
+1. **Ski buses**: some links need a bus (e.g. Canazei ↔ Campitello for Col Rodella); add them as a step type
 1. **Universal links**: host `apple-app-site-association` with the web planner so web links open the iPhone app
    directly (needs the Associated Domains capability)
 1. **Field feedback fixes** from the first day on snow (snapping radii, unnamed connectors, timings)

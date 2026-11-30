@@ -115,6 +115,29 @@
    "area": "Testberg"
   },
   {
+   "id": "l100-down",
+   "kind": "lift",
+   "from": 2,
+   "to": 1,
+   "lengthM": 1173.5,
+   "geometry": [
+    [
+     11.81,
+     46.508
+    ],
+    [
+     11.8,
+     46.5
+    ]
+   ],
+   "name": "Valley Gondola",
+   "liftType": "gondola",
+   "durationS": 360.0,
+   "osmId": 100,
+   "area": "Testberg",
+   "descent": true
+  },
+  {
    "id": "l104",
    "kind": "lift",
    "from": 30,
@@ -323,6 +346,23 @@
    ]
   },
   {
+   "id": "x1-62",
+   "kind": "link",
+   "from": 1,
+   "to": 62,
+   "lengthM": 13.5,
+   "geometry": [
+    [
+     11.8,
+     46.5
+    ],
+    [
+     11.7999,
+     46.4999
+    ]
+   ]
+  },
+  {
    "id": "x12-1",
    "kind": "link",
    "from": 12,
@@ -336,6 +376,23 @@
     [
      11.8,
      46.5
+    ]
+   ]
+  },
+  {
+   "id": "x1-12",
+   "kind": "link",
+   "from": 1,
+   "to": 12,
+   "lengthM": 23.5,
+   "geometry": [
+    [
+     11.8,
+     46.5
+    ],
+    [
+     11.8001,
+     46.5002
     ]
    ]
   },
@@ -357,6 +414,23 @@
    ]
   },
   {
+   "id": "x10-2",
+   "kind": "link",
+   "from": 10,
+   "to": 2,
+   "lengthM": 18.9,
+   "geometry": [
+    [
+     11.8102,
+     46.5081
+    ],
+    [
+     11.81,
+     46.508
+    ]
+   ]
+  },
+  {
    "id": "x2-40",
    "kind": "link",
    "from": 2,
@@ -370,6 +444,23 @@
     [
      11.8104,
      46.5079
+    ]
+   ]
+  },
+  {
+   "id": "x40-2",
+   "kind": "link",
+   "from": 40,
+   "to": 2,
+   "lengthM": 32.6,
+   "geometry": [
+    [
+     11.8104,
+     46.5079
+    ],
+    [
+     11.81,
+     46.508
     ]
    ]
   },
@@ -512,7 +603,8 @@
  "stats": {
   "lifts": 3,
   "runEdges": 6,
-  "linkEdges": 11,
+  "linkEdges": 15,
+  "repairLinks": 0,
   "nodes": 16,
   "runKm": 6.5,
   "liftsInLoops": 3,

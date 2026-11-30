@@ -55,6 +55,7 @@ class Area:
 class OsmSkiData:
     lifts: list[Way] = field(default_factory=list)
     runs: list[Way] = field(default_factory=list)
+    connections: list[Way] = field(default_factory=list)  # piste:type=connection (walk/skate links)
     areas: list[Area] = field(default_factory=list)
 
 
@@ -67,6 +68,7 @@ def overpass_query(bbox: BBox, timeout_s: int = 300) -> str:
 (
   way["aerialway"~"^({lift_re})$"]({b});
   way["piste:type"="downhill"]({b});
+  way["piste:type"="connection"]({b});
   relation["piste:type"="downhill"]({b});
   way["landuse"="winter_sports"]({b});
   relation["landuse"="winter_sports"]({b});
@@ -150,6 +152,8 @@ def parse_overpass(data: dict[str, Any]) -> OsmSkiData:
             nodes, coords = parsed
             if tags.get("aerialway") in LIFT_TYPES and not _is_inactive(tags):
                 out.lifts.append(Way(el["id"], nodes, coords, dict(tags)))
+            elif tags.get("piste:type") == "connection" and not _is_inactive(tags) and tags.get("area") != "yes":
+                out.connections.append(Way(el["id"], nodes, coords, dict(tags)))
             elif tags.get("piste:type") == "downhill" and not _is_inactive(tags):
                 if tags.get("area") == "yes":
                     continue  # piste polygons are not routable lines
@@ -206,6 +210,17 @@ def run_difficulty(tags: dict[str, str]) -> str | None:
     if tags.get("piste:grooming") == "backcountry":
         return "freeride"
     return None
+
+
+# Gondolas and cable cars normally carry people down as well (e.g. Borest between Colfosco and
+# Corvara on the Sella Ronda). Chairlifts and drag lifts only when tagged oneway=no.
+_TWO_WAY_LIFTS = {"gondola", "cable_car"}
+
+
+def lift_two_way(tags: dict[str, str]) -> bool:
+    if tags.get("oneway") == "no":
+        return True
+    return tags.get("aerialway") in _TWO_WAY_LIFTS and tags.get("oneway") != "yes"
 
 
 def is_bidirectional(tags: dict[str, str]) -> bool:
