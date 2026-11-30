@@ -184,17 +184,20 @@ public final class SkiNetwork: Sendable {
     public let nodes: [Int64: Coordinate]
     public let edges: [SkiEdge]
     public let regions: [OfflineRegion]
+    /// Ready-made tours shipped with the data.
+    public let tours: [Tour]
 
     private let indexByID: [String: Int]
     private let outgoingByNode: [Int64: [Int]]
 
     public init(
-        nodes: [Int64: Coordinate], edges: [SkiEdge], regions: [OfflineRegion] = [],
+        nodes: [Int64: Coordinate], edges: [SkiEdge], regions: [OfflineRegion] = [], tours: [Tour] = [],
         dataVersion: String = "dev", generatedAt: String = "", attribution: String = "", bounds: BoundingBox? = nil
     ) {
         self.nodes = nodes
         self.edges = edges
         self.regions = regions
+        self.tours = tours
         self.dataVersion = dataVersion
         self.generatedAt = generatedAt
         self.attribution = attribution
@@ -289,6 +292,7 @@ public final class SkiNetwork: Sendable {
             nodes: nodes,
             edges: edges,
             regions: dto.regions,
+            tours: dto.tours?.compactMap(\.value) ?? [],
             dataVersion: dto.dataVersion,
             generatedAt: dto.generatedAt,
             attribution: dto.attribution,
@@ -387,6 +391,16 @@ private struct DatasetDTO: Decodable {
     let nodes: [NodeDTO]
     let edges: [EdgeDTO]
     let regions: [OfflineRegion]
+    /// Optional: a tour that doesn't decode is left out rather than failing the whole dataset.
+    let tours: [Lossy<Tour>]?
+}
+
+private struct Lossy<T: Decodable>: Decodable {
+    let value: T?
+
+    init(from decoder: Decoder) throws {
+        value = try? T(from: decoder)
+    }
 }
 
 private struct NodeDTO: Decodable {

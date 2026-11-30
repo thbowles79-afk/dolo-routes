@@ -31,7 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from skidata import buses, osm  # noqa: E402
+from skidata import buses, osm, tours  # noqa: E402
 from skidata.export import to_dataset, write_json  # noqa: E402
 from skidata.graph import build_network, quality_report  # noqa: E402
 from skidata.regions import build_regions  # noqa: E402
@@ -140,6 +140,16 @@ TESTBERG_BUSES = {
     ],
 }
 
+TESTBERG_TOURS = [
+    {
+        "id": "testberg-loop",
+        "name": "Testberg loop",
+        "description": "Valley Gondola, Panorama, Upper Chair and the Valley Run home.",
+        "prefs": {"maxDifficulty": "intermediate"},
+        "stops": [{"lift": 100}, {"lift": 104}, {"liftBottom": 100}],
+    }
+]
+
 GOLDEN_CASES = [
     {"name": "black allowed takes the direct black run",
      "waypoints": [{"edge": "l100"}, {"node": 1}], "prefs": {"maxDifficulty": "advanced"}},
@@ -173,7 +183,10 @@ def build() -> tuple[dict, dict, list[dict]]:
     regions = build_regions(net, min_lifts=1)
     stats = quality_report(net)
     stats["busEdges"] = buses.add_ski_buses(net, TESTBERG_BUSES)
-    dataset = to_dataset(net, regions, BBOX, stats, generated_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+    dataset = to_dataset(
+        net, regions, BBOX, stats, generated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        tours=tours.resolve(net, TESTBERG_TOURS),
+    )
     golden = []
     for case in GOLDEN_CASES:
         prefs = Preferences.from_json(case["prefs"])

@@ -150,6 +150,21 @@ test('uses ski buses only when turned on', async ({ page }) => {
   await shot(page, '7-bus');
 });
 
+test('loads a ready-made tour as an editable route', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByText(/Demo data/)).toBeVisible();
+  const tours = page.getByRole('region', { name: 'Ready-made tours' });
+  await tours.getByRole('button', { name: /Testberg loop/ }).click();
+  await expect(page.getByRole('heading', { name: 'Testberg loop' })).toBeVisible();
+  const steps = page.getByRole('list', { name: 'Steps' });
+  await expect(steps.getByText('Ride Upper Chair (chairlift)')).toBeVisible();
+  await expect(steps.getByText('Ski Valley Run (red)')).toBeVisible();
+  // It's an ordinary route now: stops can be changed, and the tours list is gone until it's cleared.
+  await expect(page.getByRole('button', { name: 'Move stop 3 up' })).toBeVisible();
+  await expect(tours).toHaveCount(0);
+  await shot(page, '8-tour');
+});
+
 test('keeps working offline after the first visit', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium');
   await page.goto('./');

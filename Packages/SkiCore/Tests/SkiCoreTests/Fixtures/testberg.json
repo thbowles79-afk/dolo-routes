@@ -657,5 +657,26 @@
   "liftsInLoopsShare": 1.0,
   "largestComponentNodes": 12,
   "busEdges": 2
- }
+ },
+ "tours": [
+  {
+   "id": "testberg-loop",
+   "name": "Testberg loop",
+   "description": "Valley Gondola, Panorama, Upper Chair and the Valley Run home.",
+   "waypoints": [
+    {
+     "edge": "l100"
+    },
+    {
+     "edge": "l104"
+    },
+    {
+     "node": 1
+    }
+   ],
+   "prefs": {
+    "maxDifficulty": "intermediate"
+   }
+  }
+ ]
 }

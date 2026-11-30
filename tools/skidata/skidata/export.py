@@ -21,7 +21,10 @@ def _r(v: float) -> float:
     return round(v, 5)  # ~1 m precision is plenty for pistes
 
 
-def to_dataset(net: Network, regions: list[Region], bbox: BBox, stats: dict, generated_at: datetime | None = None) -> dict:
+def to_dataset(
+    net: Network, regions: list[Region], bbox: BBox, stats: dict, generated_at: datetime | None = None,
+    tours: list[dict] | None = None,
+) -> dict:
     ts = (generated_at or datetime.now(timezone.utc)).replace(microsecond=0)
     edges = []
     for e in net.edges:
@@ -50,7 +53,7 @@ def to_dataset(net: Network, regions: list[Region], bbox: BBox, stats: dict, gen
             if val is not None:
                 d[key] = val
         edges.append(d)
-    return {
+    dataset = {
         "schema": SCHEMA_VERSION,
         "dataVersion": ts.strftime("%Y%m%dT%H%M%SZ"),
         "generatedAt": ts.isoformat().replace("+00:00", "Z"),
@@ -61,6 +64,9 @@ def to_dataset(net: Network, regions: list[Region], bbox: BBox, stats: dict, gen
         "regions": [r.to_json() for r in regions],
         "stats": stats,
     }
+    if tours:
+        dataset["tours"] = tours  # ready-made tours (tours.py); apps that don't know them ignore the key
+    return dataset
 
 
 def write_json(obj: dict, path: Path, pretty: bool = False) -> None:
