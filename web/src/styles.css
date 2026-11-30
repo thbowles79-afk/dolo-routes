@@ -920,3 +920,46 @@ a.btn {
     animation: none !important;
   }
 }
+
+/* ---------- Update banner ---------- */
+
+.update-banner {
+  position: absolute;
+  z-index: 3;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 8px 8px 16px;
+  border-radius: 14px;
+  background: var(--snow);
+  border: 1px solid var(--line);
+  box-shadow: var(--float-shadow);
+  font-weight: 600;
+}
+
+.update-banner span {
+  flex: 1;
+}
+
+@media (max-width: 899px) {
+  /* Left of the map controls, under the search row. */
+  .update-banner {
+    top: calc(64px + env(safe-area-inset-top));
+    left: 12px;
+    right: 60px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    padding-left: 14px;
+    gap: 6px;
+  }
+
+  .update-banner .btn-quiet {
+    padding: 0 6px;
+  }
+}

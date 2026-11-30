@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 // Runs against the demo resort (Testberg) that every build includes.
 
@@ -92,4 +94,40 @@ test('keeps working offline after the first visit', async ({ page, context, brow
   await pick(page, 'Valley Gondola', 'Start here');
   await expect(page.getByText('Add another stop')).toBeVisible();
   await context.setOffline(false);
+});
+
+test('switches to newer ski data after an update', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium');
+  // Simulates a deploy by changing the built files the preview server is serving.
+  const files = ['demo.json', 'version.json'].map((f) => resolve(import.meta.dirname, '../dist/data', f));
+  const original = files.map((f) => readFileSync(f, 'utf8'));
+  try {
+    await page.goto('./');
+    await expect(page.getByText(/Demo data/)).toBeVisible();
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.reload(); // controlled by the service worker, ski data saved for offline use
+    await expect(page.getByText(/Demo data/)).toBeVisible();
+
+    // New ski data under the same file names: a lift is renamed.
+    const demo = JSON.parse(original[0]!);
+    demo.dataVersion = '20990101T000000Z';
+    for (const e of demo.edges) if (e.name === 'Valley Gondola') e.name = 'Valley Gondola 2099';
+    writeFileSync(files[0]!, JSON.stringify(demo));
+    writeFileSync(files[1]!, JSON.stringify({ dataVersion: demo.dataVersion }));
+
+    // A planner left open finds out when its tab comes back into view...
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const banner = page.getByRole('status').filter({ hasText: 'Newer ski data is available.' });
+    await expect(banner).toBeVisible();
+    await shot(page, '5-update');
+
+    // ...and a single reload uses the new data, not the copy saved for offline use.
+    await banner.getByRole('button', { name: 'Reload' }).click();
+    await pick(page, 'Valley Gondola 2099', 'Start here');
+    await expect(banner).toBeHidden();
+  } finally {
+    files.forEach((f, i) => writeFileSync(f, original[i]!));
+  }
 });
