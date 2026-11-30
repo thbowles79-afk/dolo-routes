@@ -60,3 +60,18 @@ export function Toast({ message }: { message: string | null }) {
     </div>
   );
 }
+
+/** Shown when newer ski data has been deployed while the planner was open. The plan is in the address, so reloading keeps it. */
+export function UpdateBanner({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <div className="update-banner" role="status">
+      <span>Newer ski data is available.</span>
+      <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+        Reload
+      </button>
+      <button type="button" className="btn btn-quiet" onClick={onDismiss}>
+        Not now
+      </button>
+    </div>
+  );
+}

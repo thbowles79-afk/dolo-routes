@@ -4,8 +4,8 @@ import { displayName, SkiNetwork } from './core/network';
 import { linkFromHash, type RouteLink } from './core/routeLink';
 import type { RouteStep } from './core/types';
 import { SkiMap, type FocusRequest } from './map/SkiMap';
-import { useIsDesktop, usePlanner, useSavedRoutes } from './state';
-import { Toast } from './ui/Common';
+import { useIsDesktop, useNewerSkiData, usePlanner, useSavedRoutes } from './state';
+import { Toast, UpdateBanner } from './ui/Common';
 import { AboutDialog, SaveDialog, SavedDialog, SearchDialog, ShareDialog } from './ui/Dialogs';
 import { FeatureCard } from './ui/FeatureCard';
 import { IconBookmark, IconInfo, IconSearch } from './ui/Icons';
@@ -59,6 +59,8 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
   const [toast, setToast] = useState<string | null>(null);
   const [focus, setFocus] = useState<FocusRequest | null>(null);
   const focusId = useRef(0);
+  const newerData = useNewerSkiData(net.dataVersion);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
 
   const say = useCallback((message: string) => setToast(message), []);
   useEffect(() => {
@@ -172,6 +174,7 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
             <IconInfo />
           </button>
         </div>
+        {newerData && !updateDismissed && <UpdateBanner onDismiss={() => setUpdateDismissed(true)} />}
         {selectedEdge && (
           <FeatureCard
             edge={selectedEdge}

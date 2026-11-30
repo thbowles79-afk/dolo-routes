@@ -175,3 +175,36 @@ export function useIsDesktop(): boolean {
   }, []);
   return match;
 }
+
+const VERSION_CHECK_MS = 30 * 60_000;
+
+/**
+ * True once ski data newer than the loaded network has been deployed. Checked on load, when the tab comes back
+ * into view or online, and every 30 minutes, so a planner left open across an update doesn't keep routing on
+ * the old network without saying so.
+ */
+export function useNewerSkiData(dataVersion: string): boolean {
+  const [newer, setNewer] = useState(false);
+  useEffect(() => {
+    let stopped = false;
+    const check = async () => {
+      if (stopped || document.visibilityState !== 'visible' || !navigator.onLine) return;
+      const res = await fetch('data/version.json', { cache: 'no-cache' }).catch(() => null);
+      const latest: unknown = res?.ok ? await res.json().catch(() => null) : null;
+      const version = latest && typeof latest === 'object' && 'dataVersion' in latest ? latest.dataVersion : null;
+      if (!stopped && typeof version === 'string' && version !== dataVersion) setNewer(true);
+    };
+    void check();
+    const timer = setInterval(() => void check(), VERSION_CHECK_MS);
+    const onChange = () => void check();
+    document.addEventListener('visibilitychange', onChange);
+    window.addEventListener('online', onChange);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onChange);
+      window.removeEventListener('online', onChange);
+    };
+  }, [dataVersion]);
+  return newer;
+}

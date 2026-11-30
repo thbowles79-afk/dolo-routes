@@ -10,7 +10,7 @@ them step by step on the mountain. Private app shipped to the owner and friends 
 | `tools/skidata/` | Python 3 (stdlib only) pipeline: OpenStreetMap via Overpass → routable network JSON (`App/Resources/SkiData/dolomites.json`). Also the **reference router** (`skidata/routing.py`). | `make test-data` (any OS) |
 | `Packages/SkiCore/` | Pure Swift 6 package: model + decoding, `CostModel`, `RoutePlanner` (Dijkstra), `RouteStepBuilder`, `GuidanceEngine`, `RouteFileStore`. No UIKit / MapLibre / CoreLocation. | `swift test --package-path Packages/SkiCore` (macOS CI) |
 | `App/` | SwiftUI app, iOS 18+, Swift 6, **MainActor default isolation**. MapLibre map lives in `App/Sources/Map/SkiMapView.swift`. | CI job `app` (build + UI test + screenshots) |
-| `web/` | Web planner: Vite + React 19 + TypeScript (strict), MapLibre GL JS. `src/core/` is a dependency-free TS port of the routing core; `src/ui`, `src/map` the UI; `scripts/sw-template.js` the offline service worker. | `make web-test` (any OS, runs here too) |
+| `web/` | Web planner: Vite + React 19 + TypeScript (strict), MapLibre GL JS. `src/core/` is a dependency-free TS port of the routing core; `src/ui`, `src/map` the UI; `scripts/sw-template.js` the offline service worker (ski data `data/*.json` is network-first so deploys show up; `data/version.json` lets an open page offer a reload). | `make web-test` (any OS, runs here too) |
 | `project.yml` | XcodeGen spec. `DoloRoutes.xcodeproj` is generated: never edit or commit it. | `xcodegen generate` |
 | `fastlane/`, `.github/workflows/` | CI, TestFlight upload, monthly data refresh. | GitHub Actions |
 
