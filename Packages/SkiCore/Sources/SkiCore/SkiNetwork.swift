@@ -223,7 +223,7 @@ public final class SkiNetwork: Sendable {
         to c: Coordinate, within maxDistance: Double, kinds: Set<EdgeKind> = [.lift, .run]
     ) -> (index: Int, projection: Geo.Projection)? {
         var best: (index: Int, projection: Geo.Projection)?
-        for (i, e) in edges.enumerated() where kinds.contains(e.kind) {
+        for (i, e) in edges.enumerated() where kinds.contains(e.kind) && !e.isDescent {  // ride-down twins share the line
             guard let p = Geo.project(c, onto: e.geometry), p.distance <= maxDistance else { continue }
             if p.distance < (best?.projection.distance ?? .infinity) { best = (i, p) }
         }
