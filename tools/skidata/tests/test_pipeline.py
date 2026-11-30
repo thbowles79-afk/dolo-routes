@@ -254,3 +254,41 @@ def test_gondolas_can_be_ridden_down_with_a_penalty(net):
     # Skiing down still beats riding down when it's allowed...
     route = plan(net, [{"edge": "l100"}, {"node": 1}], Preferences(max_difficulty="advanced"))
     assert "l100-down" not in [net.edges[i].id for i in route]
+
+
+# --- runs mapped against the skiing direction --------------------------------------
+
+def _ronda(plateau_tags=None, order=(10, 11, 12, 13), exit_tags=None):
+    """Lift up, a one-way run, a plateau run drawn backwards (4 -> 3), then a one-way run on.
+
+    Like Città dei Sassi on the green Sella Ronda: the route relation skis the plateau 3 -> 4.
+    """
+    nodes = {1: (11.0, 46.0), 2: (11.0, 46.01), 3: (11.005, 46.01), 4: (11.01, 46.01), 5: (11.01, 46.0)}
+    oneway = {"piste:type": "downhill", "piste:difficulty": "easy", "oneway": "yes"}
+    raw = _raw(nodes, [
+        (10, [1, 2], {"aerialway": "chair_lift", "name": "Up"}),
+        (11, [2, 3], oneway),
+        (12, [4, 3], {"piste:type": "downhill", "piste:difficulty": "easy", **(plateau_tags or {})}),
+        (13, [4, 5], exit_tags or oneway),
+    ])
+    raw["elements"].append({
+        "type": "relation", "id": 99, "tags": {"type": "route", "route": "piste", "piste:type": "downhill"},
+        "members": [{"type": "way", "ref": ref, "role": ""} for ref in order],
+    })
+    return build_network(osm.parse_overpass(raw))
+
+
+def test_route_relation_adds_the_skied_direction_of_a_backwards_run():
+    net = _ronda()
+    assert {"r12:4-3", "r12:3-4"} <= {e.id for e in net.edges}  # drawn direction kept, skied one added
+    route = plan(net, [{"edge": "l10"}, {"edge": "r13:4-5"}], Preferences())
+    assert [net.edges[i].id for i in route] == ["l10", "r11:2-3", "r12:3-4", "r13:4-5"]
+
+
+@pytest.mark.parametrize("case", [
+    {"plateau_tags": {"oneway": "yes"}},       # explicitly one-way: the tag wins
+    {"order": (13, 12, 11, 10)},               # members listed end to start: not a reversal
+    {"exit_tags": {"piste:type": "downhill"}},  # neighbour without a fixed direction: no evidence
+])
+def test_route_relation_needs_clear_evidence(case):
+    assert "r12:3-4" not in {e.id for e in _ronda(**case).edges}

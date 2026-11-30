@@ -221,7 +221,7 @@ def build_network(data: osm.OsmSkiData, snap: SnapConfig = SnapConfig()) -> Netw
 
         for way in data.runs:
             name, ref, diff = osm.run_name(way.tags), osm.run_ref(way.tags), osm.run_difficulty(way.tags)
-            both = osm.is_bidirectional(way.tags)
+            both = osm.is_bidirectional(way.tags) or way.id in data.two_way_runs
             for a, b, seg_coords in _segments(way, split_nodes):
                 length = round(polyline_length_m(seg_coords), 1)
                 add_edge(Edge(unique(f"r{way.id}:{a}-{b}"), "run", a, b, seg_coords, length, name, ref, diff, osm_id=way.id))

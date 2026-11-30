@@ -57,6 +57,9 @@ class OsmSkiData:
     runs: list[Way] = field(default_factory=list)
     connections: list[Way] = field(default_factory=list)  # piste:type=connection (walk/skate links)
     areas: list[Area] = field(default_factory=list)
+    # Runs without a oneway tag that an ordered piste route skis against the drawing direction
+    # (see _runs_skied_backwards); the graph adds them in both directions.
+    two_way_runs: set[int] = field(default_factory=set)
 
 
 def overpass_query(bbox: BBox, timeout_s: int = 300) -> str:
@@ -189,7 +192,67 @@ def parse_overpass(data: dict[str, Any]) -> OsmSkiData:
                 continue
             for k, v in inherit.items():
                 way.tags.setdefault(k, v)
+
+    ways_by_id = {w.id: w for w in (*out.lifts, *out.runs, *out.connections)}
+    out.two_way_runs = _runs_skied_backwards(piste_relations, ways_by_id)
     return out
+
+
+def _route_direction(chain: list[Way | None], i: int) -> int:
+    """How an ordered route passes chain[i]: +1 as drawn, -1 backwards, 0 unknown or contradictory.
+
+    Judged from the nodes it shares with the previous and next member.
+    """
+    way = chain[i]
+    if way is None or way.nodes[0] == way.nodes[-1]:
+        return 0
+    first, last = way.nodes[0], way.nodes[-1]
+    votes: set[int] = set()
+    for j, enters in ((i - 1, True), (i + 1, False)):
+        other = chain[j] if 0 <= j < len(chain) else None
+        if other is None:
+            continue
+        shared = set(other.nodes)
+        if (first in shared) == (last in shared):
+            continue
+        at_first = first in shared
+        votes.add(1 if at_first == enters else -1)
+    return votes.pop() if len(votes) == 1 else 0
+
+
+def _direction_is_fixed(way: Way) -> bool:
+    """Members only ever used one way: one-way lifts and runs tagged oneway=yes."""
+    if "aerialway" in way.tags:
+        return not lift_two_way(way.tags)
+    return way.tags.get("piste:type") == "downhill" and "yes" in (way.tags.get("oneway"), way.tags.get("piste:oneway"))
+
+
+def _runs_skied_backwards(relations: list[dict[str, Any]], ways_by_id: dict[int, Way]) -> set[int]:
+    """Runs that an ordered piste route (e.g. the green Sella Ronda) skis against their drawing direction.
+
+    Some runs are mapped against the way people ski them (Città dei Sassi towards Passo Sella is a
+    track drawn from the pass). We only trust the route's order when the run sits between two members
+    whose own direction is fixed and which the route passes the right way round, so a route whose
+    members are listed in reverse order is never misread. Runs tagged oneway=yes are left alone.
+    """
+    found: set[int] = set()
+    for rel in relations:
+        if (rel.get("tags") or {}).get("type") != "route":
+            continue
+        chain = [ways_by_id.get(m.get("ref")) if m.get("type") == "way" else None for m in rel.get("members", [])]
+        for i in range(1, len(chain) - 1):
+            way = chain[i]
+            if way is None or way.tags.get("piste:type") != "downhill" or "aerialway" in way.tags:
+                continue
+            if way.tags.get("oneway") or way.tags.get("piste:oneway") or _route_direction(chain, i) != -1:
+                continue
+            neighbours = (i - 1, i + 1)
+            if all(
+                chain[j] is not None and _direction_is_fixed(chain[j]) and _route_direction(chain, j) == 1
+                for j in neighbours
+            ):
+                found.add(way.id)
+    return found
 
 
 # ---------------------------------------------------------------------------
