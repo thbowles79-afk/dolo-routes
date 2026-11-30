@@ -49,8 +49,10 @@ jobs:
       - name: UI smoke test (advisory, simulator taps can be flaky on CI)
         continue-on-error: true
         run: ./scripts/ui-test.sh test
+      # Screenshots are for people to look at, not a check: a failed upload (GitHub storage hiccup) must not fail the leg.
       - name: Upload screenshots
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: screenshots-${{ matrix.runner }}
