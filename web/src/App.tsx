@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { bboxOf } from './core/geo';
 import { displayName, SkiNetwork } from './core/network';
 import { linkFromHash, type RouteLink } from './core/routeLink';
-import type { RouteStep } from './core/types';
+import type { PlannedRoute, RouteStep } from './core/types';
 import { SkiMap, type FocusRequest } from './map/SkiMap';
 import { useIsDesktop, useNewerSkiData, usePlanner, useSavedRoutes } from './state';
 import { Toast, UpdateBanner } from './ui/Common';
@@ -46,6 +46,7 @@ export function App() {
 }
 
 type Open = 'search' | 'save' | 'saved' | 'share' | 'about' | null;
+const NO_COORDS: [number, number][] = [];
 
 function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
   const [initialLink] = useState<RouteLink | null>(() => linkFromHash(window.location.hash));
@@ -60,6 +61,8 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
   const [focus, setFocus] = useState<FocusRequest | null>(null);
   const focusId = useRef(0);
   const newerData = useNewerSkiData(net.dataVersion);
+  // The step picked in the step list, highlighted on the map until the route changes or the map is tapped.
+  const [picked, setPicked] = useState<{ route: PlannedRoute; stepId: number } | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
 
   const say = useCallback((message: string) => setToast(message), []);
@@ -131,7 +134,13 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
     );
   };
 
-  const focusStep = (s: RouteStep) => focusOn(bboxOf(s.geometry));
+  const highlightedStep = picked && picked.route === planner.route ? planner.route.steps[picked.stepId] ?? null : null;
+  const focusStep = (s: RouteStep) => {
+    if (planner.route) setPicked({ route: planner.route, stepId: s.id });
+    setSelected(null); // one highlight at a time
+    if (!isDesktop) setExpanded(false); // on phones, make room so the highlighted lift or run is visible
+    focusOn(bboxOf(s.geometry));
+  };
 
   return (
     <div className="app">
@@ -142,6 +151,7 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
         expanded={expanded}
         onToggleExpanded={() => setExpanded((x) => !x)}
         onFocusStep={focusStep}
+        highlightedStepId={highlightedStep?.id ?? null}
         onLocate={locate}
         locating={locating}
         onSave={() => setOpen('save')}
@@ -153,13 +163,20 @@ function PlannerScreen({ net, demo }: { net: SkiNetwork; demo: boolean }) {
         <SkiMap
           network={net}
           route={planner.routeCoords}
+          highlight={highlightedStep?.geometry ?? NO_COORDS}
           stops={planner.stopCoords}
           selectedEdgeId={selected}
           avoidedEdgeIds={avoided}
           focus={focus}
           padding={padding}
-          onSelectEdge={setSelected}
-          onClearSelection={() => setSelected(null)}
+          onSelectEdge={(id) => {
+            setSelected(id);
+            setPicked(null);
+          }}
+          onClearSelection={() => {
+            setSelected(null);
+            setPicked(null);
+          }}
         />
         <div className="map-top">
           <button type="button" className="search-pill" onClick={() => setOpen('search')} aria-label="Find a lift or run">

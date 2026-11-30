@@ -6,7 +6,7 @@ Plan, save and follow ski routes across the Dolomites on your iPhone.
 - **A route list you can follow.** Each route becomes a short list: *Ride Ciampinoi (gondola) → Ski Saslong (black) → Walk 120 m to Sochers…* with times and distances.
 - **Follow it on the mountain.** A big "next step" card, the map following you, and steps that tick off automatically from GPS, including with the phone locked in your pocket. Manual Next/Back for when GPS is unreliable.
 - **Works without signal.** Lifts, runs, routing and saved routes are bundled in the app; background maps can be downloaded per ski area.
-- **Web planner for everyone else.** Plan on a laptop or any phone (Android too), save routes in the browser (works offline once loaded; when online it always loads the latest ski data, and an open planner tells you when newer data is out), and share a link that opens the route in the browser or straight in the iPhone app.
+- **Web planner for everyone else.** Plan on a laptop or any phone (Android too), pick a step in the route to see that lift or run highlighted on the map, save routes in the browser (works offline once loaded; when online it always loads the latest ski data, and an open planner tells you when newer data is out), and share a link that opens the route in the browser or straight in the iPhone app.
 
 > The app doesn't know which lifts or runs are open today. Follow signage and the ski patrol.
 

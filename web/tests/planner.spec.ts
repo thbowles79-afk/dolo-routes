@@ -79,6 +79,42 @@ test('selects lifts by tapping the map', async ({ page }) => {
   await shot(page, '4-tap');
 });
 
+test('highlights a route step on the map', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByText(/Demo data/)).toBeVisible();
+  await page.waitForFunction(() => {
+    const w = window as unknown as { __dolo?: { map: { getLayer(id: string): unknown } } };
+    return Boolean(w.__dolo?.map.getLayer('dolo-step-glow'));
+  });
+  await pick(page, 'Valley Gondola', 'Start here');
+  await pick(page, 'Upper Chair', 'Add stop');
+  if (test.info().project.name === 'phone') await page.getByRole('button', { name: 'Show route details' }).click();
+
+  const highlighted = () =>
+    page.evaluate(async () => {
+      const w = window as unknown as {
+        __dolo: { map: { getSource(id: string): { getData(): Promise<GeoJSON.FeatureCollection> } } };
+      };
+      const data = await w.__dolo.map.getSource('dolo-step').getData();
+      return data.features.map((f) => (f.geometry as GeoJSON.LineString).coordinates.length);
+    });
+  expect(await highlighted()).toEqual([]);
+
+  const step = page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /Ride Upper Chair/ });
+  await step.click();
+  await expect(step).toHaveAttribute('aria-current', 'true');
+  await expect.poll(highlighted).toEqual([expect.any(Number)]);
+  await shot(page, '6-step');
+
+  // Picking another step moves the highlight; changing the route clears it.
+  const other = page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /Ride Valley Gondola/ });
+  await other.click();
+  await expect(other).toHaveAttribute('aria-current', 'true');
+  await expect(step).not.toHaveAttribute('aria-current');
+  await page.getByRole('button', { name: /Return to start/ }).click();
+  await expect.poll(highlighted).toEqual([]);
+});
+
 test('keeps working offline after the first visit', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium');
   await page.goto('./');

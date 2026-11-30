@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { formatDistance, formatDuration } from '../core/format';
 import type { SkiNetwork } from '../core/network';
 import type { DifficultyLimit, RouteStep, SkiAbility } from '../core/types';
@@ -31,6 +32,8 @@ interface Props {
   expanded: boolean;
   onToggleExpanded: () => void;
   onFocusStep: (step: RouteStep) => void;
+  /** Step shown highlighted on the map, if any. */
+  highlightedStepId: number | null;
   onLocate: () => void;
   locating: boolean;
   onSave: () => void;
@@ -42,6 +45,14 @@ interface Props {
 export function Panel(props: Props) {
   const { net, planner, demo } = props;
   const { waypoints, setWaypoints, prefs, setPrefs, result, route } = planner;
+  const stepList = useRef<HTMLOListElement>(null);
+
+  // Keep the picked step in view, also after the phone sheet shrinks (220 ms transition) to show the map.
+  useEffect(() => {
+    if (props.highlightedStepId === null) return;
+    const t = setTimeout(() => stepList.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' }), 250);
+    return () => clearTimeout(t);
+  }, [props.highlightedStepId]);
 
   const move = (i: number, d: -1 | 1) =>
     setWaypoints((w) => {
@@ -196,11 +207,16 @@ export function Panel(props: Props) {
                 <dd>{formatDistance(skiM)}</dd>
               </div>
             </dl>
-            <ol className="steps" aria-label="Steps" style={{ marginTop: 16 }}>
+            <ol ref={stepList} className="steps" aria-label="Steps" style={{ marginTop: 16 }}>
               {route.steps.map((s) => (
                 <li className="step" key={s.id}>
                   <Plate kind={s.kind} difficulty={s.difficulty} number={s.id + 1} />
-                  <button type="button" className="step-focus step-text" onClick={() => props.onFocusStep(s)}>
+                  <button
+                    type="button"
+                    className="step-focus step-text"
+                    aria-current={s.id === props.highlightedStepId ? 'true' : undefined}
+                    onClick={() => props.onFocusStep(s)}
+                  >
                     <span className="step-instruction" style={{ display: 'block' }}>
                       {s.instruction}
                     </span>
