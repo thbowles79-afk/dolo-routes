@@ -7,7 +7,8 @@
 #                                                a GitHub token, or base64 of "user:token"
 #   MATCH_GIT_URL (optional)                     That repo; default https://github.com/<owner>/ios-certificates.git
 #   MATCH_PASSWORD                               Encryption password for that repo
-#   MATCH_READONLY=false                         Only on the very first run, to create certificates
+#   BOOTSTRAP_SIGNING=true                       Only on the very first run, to create certificates
+#                                                (not MATCH_READONLY: setup_ci forces that to true)
 
 default_platform(:ios)
 
@@ -57,7 +58,7 @@ platform :ios do
       api_key: api_key,
       git_url: env("MATCH_GIT_URL") || "https://github.com/#{ENV.fetch('GITHUB_REPOSITORY_OWNER')}/ios-certificates.git",
       git_basic_authorization: match_git_authorization,
-      readonly: ENV.fetch("MATCH_READONLY", "true") != "false"
+      readonly: ENV["BOOTSTRAP_SIGNING"] != "true"
     )
     profile_name = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING][bundle_id]
 
