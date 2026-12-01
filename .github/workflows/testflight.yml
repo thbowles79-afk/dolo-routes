@@ -40,7 +40,8 @@ jobs:
       TEAM_ID: ${{ secrets.TEAM_ID }}
       BUNDLE_ID: ${{ vars.BUNDLE_ID }}
       WEB_PLANNER_URL: ${{ vars.WEB_PLANNER_URL }}
-      MATCH_READONLY: ${{ inputs.bootstrap_signing && 'false' || 'true' }}
+      # Fastfile reads this, not MATCH_READONLY: fastlane's setup_ci overwrites MATCH_READONLY with true.
+      BOOTSTRAP_SIGNING: ${{ inputs.bootstrap_signing && 'true' || 'false' }}
       CHANGELOG: ${{ inputs.changelog }}
     steps:
       - uses: actions/checkout@v4
